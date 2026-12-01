@@ -6,3 +6,9 @@ node_modules/
 docker-images
 javascript
 ncc-cache
+# Operator-specific notes (domain, hosts, originals). Never commit (ADR 0009).
+docs/private/
+# Local gitleaks rules naming the operator domain (ADR 0009).
+.gitleaks.local.toml
+# Local test artifacts
+.test-tmp/
