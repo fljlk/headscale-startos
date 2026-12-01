@@ -47,14 +47,23 @@ test('rejects malformed input with the offending line', () => {
   })
 })
 
-test('renders single-quoted values that survive $, spaces, # and quotes', () => {
+test('renders values verbatim in single quotes ($, spaces, # and \\ survive)', () => {
   assert.equal(
     renderProviderEnv([
-      ['A_TOKEN', "x$y z#'q"],
+      ['A_TOKEN', 'x$y z#q\\end'],
       ['B_URL', 'https://example.com/a?b=c'],
     ]),
-    "A_TOKEN='x$y z#\\'q'\nB_URL='https://example.com/a?b=c'\n",
+    "A_TOKEN='x$y z#q\\end'\nB_URL='https://example.com/a?b=c'\n",
   )
+})
+
+test('values with a single quote are rejected, never mangled', () => {
+  assert.deepEqual(parseProviderEnv("A_TOKEN=it's"), {
+    ok: false,
+    line: 1,
+    reason: 'syntax',
+  })
+  assert.throws(() => renderProviderEnv([['A_TOKEN', "it's"]]))
 })
 
 test('provider codes', () => {

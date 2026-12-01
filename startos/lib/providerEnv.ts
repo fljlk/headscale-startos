@@ -31,7 +31,9 @@ export function parseProviderEnv(text: string): ProviderEnvResult {
     if (!KEY_RE.test(key)) return { ok: false, line: i + 1, reason: 'key' }
     if (seen.has(key)) return { ok: false, line: i + 1, reason: 'duplicate' }
     if (value === '') return { ok: false, line: i + 1, reason: 'empty' }
-    if (/[\n\0]/.test(value))
+    // lego reads single-quoted values literally, with no escapes, so a value
+    // containing a single quote cannot be represented. Rejected, not mangled.
+    if (/[\n\0']/.test(value))
       return { ok: false, line: i + 1, reason: 'syntax' }
     seen.add(key)
     entries.push([key, value])
@@ -41,18 +43,16 @@ export function parseProviderEnv(text: string): ProviderEnvResult {
 }
 
 /**
- * Render entries as a dotenv file for `lego --env-file`. Values are
- * single-quoted with embedded single quotes escaped, so `$`, spaces and `#`
- * survive unchanged.
+ * Render entries as a dotenv file for `lego --env-file`. Values are wrapped in
+ * single quotes verbatim: lego's parser takes single-quoted values literally
+ * (verified in the Phase 4 Docker test), so `$`, spaces, `#` and `\` survive
+ * unchanged. Values containing `'` are rejected by parseProviderEnv.
  */
 export function renderProviderEnv(entries: [string, string][]): string {
-  return (
-    entries
-      .map(
-        ([k, v]) => `${k}='${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`,
-      )
-      .join('\n') + '\n'
-  )
+  for (const [, v] of entries) {
+    if (/[\n\0']/.test(v)) throw new Error('unrepresentable credential value')
+  }
+  return entries.map(([k, v]) => `${k}='${v}'`).join('\n') + '\n'
 }
 
 /** lego provider codes are lower-case words, e.g. "cloudflare", "desec". */
