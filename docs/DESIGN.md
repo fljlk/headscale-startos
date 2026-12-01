@@ -321,9 +321,9 @@ Details for stages 2 and 3:
 | V1 | `/ts2021` upgrade passes StartOS raw-TCP TLS termination (mode A) | Try the HTTP proxy binding; else make mode B the only mode |
 | V2 | Passthrough binding served on public 443 via SNI (mode B). Source-confirmed; still to test | Mode B documented as "needs StartTunnel or a free 443", or dropped |
 | V10 | Headplane policy editing with `policy.mode: file` | Switch to `policy.mode: database` and run the policy action through `headscale policy set` |
-| V3 | `dockerTag` accepts `name@sha256:…` at pack time | `ociLayout` from a digest-pinned pull |
+| V3 | `dockerTag` accepts `name@sha256:…` at pack time | **Resolved 2026-12-01:** it doesn't. Pins moved to `images/*.Dockerfile` `FROM` lines (ADR 0006) |
 | V4 | `idmap` / non-root works for Headscale on the volume | `chown` oneshot; else UID 0 limitation |
-| V5 | `setupPrimaryUrl` filter can express "public domain only" | Validate in the pre-start check only |
-| V6 | Version graph can refuse multi-minor jumps | DB-version guard only |
+| V5 | `setupPrimaryUrl` filter can express "public domain only" | **Resolved:** `filter: { visibility: 'public', kind: 'domain' }`; the pre-start check validates as well |
+| V6 | Version graph can refuse multi-minor jumps | Deferred to the first minor upgrade. Headscale itself refuses a skipped minor at start (`versioncheck.go`) |
 | V7 | lego deploy hook can write `state.json` from the Alpine image | Renew loop writes it after `lego run` |
 | V8 | Headscale runs `configtest` and `health` without a running server (configtest) or over the socket from a temp subcontainer (health) | Adjust the commands |

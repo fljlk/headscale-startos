@@ -13,3 +13,9 @@ This file records changes to the **package** (the StartOS wrapper). The format f
 - Package scaffold from the StartOS SDK template.
 - Reconnaissance, design, and architecture decision records (`docs/`).
 - Repository tooling: lint, unit tests, gitleaks pre-commit and CI, Dependabot, upstream release watch.
+- Headscale 0.29.8 service:
+  - images pinned by digest;
+  - StartOS-certificate and wildcard (DNS-01) modes;
+  - user, device, route, policy, DNS, expiry, certificate and admin UI actions;
+  - optional Headplane admin UI behind a StartOS password gate;
+  - hardened defaults S1-S15 (see SECURITY.md).
