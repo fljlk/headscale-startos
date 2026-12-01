@@ -17,8 +17,28 @@ Running log so a new session can resume. Newest first.
 - **Earlier (Phase 3):** `configtest`, `serve`, `health` and the socket CLI work as 65532; the JSON shapes match the code.
 - **Unit tests:** 29 pass.
 
+### Independent code review (received 2026-12-01, after the pause): findings to process
+- **Already fixed:**
+  - email shell injection in the renew loop (`587927c`);
+  - env-file quoting, confirmed by the Docker test (`a567235`).
+- **Disproved by test:** "lego v5 `run` always re-issues". The second run logged "Skip renewal" (T3).
+- **Open, to fix:**
+  - (a) **Certificate status picks the wrong ACME account.** It takes the first `accounts/*/*/account.json`, and staging sorts before production. It must select the configured CA's account directory; check the v5 layout first.
+  - (b) **Headscale can read every secret.** `hsSub` mounts the whole volume, and 65532 owns `provider.env` and `cookie_secret`; `store.json` (gate password) is about 0644. Fix:
+    - mount only `headscale`, `run`, `config` and the certificate files into Headscale;
+    - give lego a distinct UID;
+    - chmod 600 `store.json`.
+  - (c) **Every settings change restarts every daemon.** With a static `Daemons` chain, any `.const` change re-runs main and restarts all daemons; `HEADSCALE_STARTOS_REV` has no effect (diffing only exists in `Daemons.dynamic`). Verify in SDK `Daemons.ts`, then narrow the `.const` selectors or use `Daemons.dynamic`, and fix the comment.
+  - (d) **Certificate/key race on renewal:** the watcher fires on `.crt` before `.key` is written. Watch a marker written after save instead (deploy hook, DESIGN §6).
+  - (e) **Drift from the spec:**
+    - the DB-version guard promised in DESIGN §8 / S10 is missing; implement it or amend the docs;
+    - ADR 0011 still says Headplane uses loopback in wildcard mode; amend it;
+    - `provider.env` is kept after switching back to the StartOS certificate; delete it on switch;
+    - `cookie_secure` blocks login on HTTP addresses (documented); the gate password travels in cleartext there, so document that too.
+  - (f) **`config_strict` is a no-op** in Headplane 0.8.2; drop it.
+
 ### Phase 4: remaining (resume here)
-1. **Read the independent code review.** A background reviewer was started this session; its report may be lost with the pause. If so, run a fresh one.
+1. Fix review items (a) to (f) above, with tests where pure.
 2. **T1, StartOS-certificate mode:** Headscale behind an HAProxy TLS-terminating raw-TCP proxy (`haproxy:3.2-alpine@sha256:6e68cf75…4099`), with two `tailscale/tailscale:v1.104.7@sha256:72c1e19e…1be4` clients that log in with auth keys and `tailscale ping` each other. This approximates V1.
 3. **T2, wildcard mode:** Headscale serving the Pebble wildcard cert behind HAProxy SNI passthrough; clients trust the Pebble root. Also check that gRPC listens on loopback only. This approximates V2.
 4. **T4, Headplane:** starts with the generated config, mounted the way the package mounts it (its own folder plus a read-only `config.yaml`), as 65532; then API-key login.
