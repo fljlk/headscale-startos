@@ -1,22 +1,51 @@
 # Headscale
 
-<!--
-TODO: Write user-facing instructions per the packaging guide:
-  start-technologies/projects/start-sdk/docs/src/writing-instructions.md
-
-This is shown on the Instructions tab in StartOS, for the person running the service —
-not for developers. Start from "I just installed this — now what?", reference real
-actions and interfaces, and link (don't duplicate) upstream docs. Remove these comments.
--->
+Your devices pin the public address you choose in step 2 below. Changing it later means logging every device in again, so pick a name you will keep.
 
 ## Documentation
 
-<!-- TODO: link the upstream documentation URLs, each with a few words of context. -->
+- [Headscale reference](https://github.com/juanfont/headscale/tree/main/docs/ref) — configuration, access policy, DNS, routes, tags and registration
+- [Connecting clients](https://github.com/juanfont/headscale/tree/main/docs/usage) — how to point Tailscale apps at your Headscale server, per platform
+- [Headplane features](https://github.com/tale/headplane/tree/main/docs/features) — the bundled admin web UI
 
 ## What you get on StartOS
 
-<!-- TODO: the interfaces it exposes, the data it manages, what this package adds. -->
+- **Control server:** your own Tailscale control server. Your Tailscale apps log in to it instead of Tailscale's.
+- **Admin UI:** an optional web interface (Headplane), protected by a password from StartOS.
+- **Actions:** every day-to-day admin task as a StartOS action, including adding users, creating one-time device keys, approving routes and editing the access policy.
+- **Safe by default:** each person's devices can reach only their own devices until you change the access policy.
+- **Optional wildcard certificate:** keeps your server's exact hostname out of public certificate logs.
 
 ## Getting set up
 
-<!-- TODO: numbered steps from first launch to a usable state. -->
+1. **Publish the control server.** On the **Control server** interface, add a public domain, for example `<label>.example.com`. Point that name at your server, and forward TCP port 443 on your router to your server (or use StartTunnel).
+2. **Set the primary URL.** Run the **Set primary URL** task and choose the `https://` address of that domain.
+3. **Optional: wildcard certificate.** Run **Certificate mode**, choose **Wildcard (DNS-01)**, and enter your DNS provider and its credentials. Start with the Let's Encrypt **staging** CA, and switch to production once it works. For the most private setup:
+   - Delegate the `_acme-challenge` record to a separate DNS zone using a token limited to that record.
+   - Add the CAA record shown by **Certificate status**.
+4. **Start the service** and wait for the health checks to turn green.
+5. **Create a user** with **Create user**.
+6. **Add a device:**
+   - Run **Create auth key** for that user and copy the key. It is shown only once and is valid for one hour.
+   - On the device, log in to Tailscale with your server's address as the login server, and use the key.
+
+## Using Headscale
+
+### Adding devices
+
+Each new device needs its own key from **Create auth key**. A device that logs in without a key shows a login request; approve it with **Approve login request**.
+
+### Who can reach what
+
+**Edit access policy** shows the current policy and checks your changes before applying them. A policy with a mistake is rejected, and the previous one stays active.
+
+### Admin UI
+
+1. Open the **Admin UI** interface. StartOS asks for the password shown by **Show admin UI password** (user name `admin`).
+2. Headplane then asks for an API key: create one with **Create admin UI login key**.
+
+Keep this interface private. If a key may have leaked, run **Expire admin UI keys**.
+
+### Lost or stolen device
+
+Run **Expire node** to log it out immediately, then **Delete node** to remove it.
