@@ -137,10 +137,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
     mount,
     'headscale',
   )
-  const legoSub = sdk.SubContainer.of(
+  // Least privilege: only the root ownership oneshot sees the whole volume.
+  // lego sees /data/acme only; Headplane sees its own folder and a read-only
+  // config.yaml, so neither can read the Noise key, database or each other's
+  // secrets.
+  const prepSub = sdk.SubContainer.of(
     effects,
     { imageId: 'lego' },
     mount,
+    'prepare',
+  )
+  const acmeSub = sdk.SubContainer.of(
+    effects,
+    { imageId: 'lego' },
+    sdk.Mounts.of().mountVolume({
+      volumeId: 'main',
+      subpath: 'acme',
+      mountpoint: PATHS.acme,
+      readonly: false,
+    }),
     'lego',
   )
 
@@ -157,7 +172,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   let d: Daemons<typeof manifest, string> = daemons
     .addOneshot('prepare' as never, {
-      subcontainer: legoSub,
+      subcontainer: prepSub,
       exec: { command: ['sh', '-c', prepare], user: 'root' },
       requires: [],
     })
@@ -182,7 +197,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     const runArgs = { provider: acme.provider, email: acme.email, ca: acme.ca }
     d = d
       .addOneshot('acme-issue' as never, {
-        subcontainer: legoSub,
+        subcontainer: acmeSub,
         exec: {
           command: legoRun(runArgs, zone, { randomSleep: false }),
           user: RUN_UID,
@@ -190,7 +205,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         requires: ['prepare'],
       })
       .addDaemon('acme-renew' as never, {
-        subcontainer: legoSub,
+        subcontainer: acmeSub,
         exec: {
           command: [
             'sh',
@@ -283,7 +298,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
     const hpSub = sdk.SubContainer.of(
       effects,
       { imageId: 'headplane' },
-      mount,
+      sdk.Mounts.of()
+        .mountVolume({
+          volumeId: 'main',
+          subpath: 'headplane',
+          mountpoint: '/data/headplane',
+          readonly: false,
+        })
+        .mountVolume({
+          volumeId: 'main',
+          subpath: 'config/config.yaml',
+          mountpoint: PATHS.config,
+          readonly: true,
+          type: 'file',
+        }),
       'headplane',
     )
     d = d.addDaemon('headplane' as never, {
