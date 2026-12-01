@@ -1,0 +1,17 @@
+# gitleaks configuration (tracked). It uses gitleaks' default rule set.
+#
+# Operator-specific rules, such as one matching your own domain so it can
+# never be committed (ADR 0009), go in an untracked `.gitleaks.local.toml`:
+#
+#   [extend]
+#   path = ".gitleaks.toml"
+#
+#   [[rules]]
+#   id = "operator-domain"
+#   description = "Operator domain must not be committed (ADR 0009)"
+#   regex = '''(?i)example\.com'''
+#
+# scripts/gitleaks-staged.sh uses the local file when it exists.
+
+[extend]
+useDefault = true
