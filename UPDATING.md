@@ -1,8 +1,10 @@
 # Updating the upstream version
 
-Upstream is **Headscale**, the official `headscale/headscale` image, pinned by digest. Two companion images ride along: **lego** (`goacme/lego`) and **Headplane** (`ghcr.io/tale/headplane`). Per Start9's guide, they are refreshed alongside a release and never drive the package version.
+Upstream is **Headscale**, the official `headscale/headscale` image. Two companion images ride along: **lego** (`goacme/lego`) and **Headplane** (`ghcr.io/tale/headplane`). Per Start9's guide, companions are refreshed alongside a release and never drive the package version.
 
-All pins live in `startos/manifest/index.ts`, in the `images.*.source.dockerTag` fields, written as `name:tag@sha256:<index digest>`. The weekly **Upstream watch** workflow opens an issue when one of them has a newer stable release.
+**Where the pins live:**
+- Each image is pinned in the `FROM` line of its one-line Dockerfile in `images/` (`headscale`, `lego`, `headplane`), written as `name:tag@sha256:<multi-arch index digest>`. A digest in the manifest's `dockerTag` doesn't work: pack fails with "image archive has no image for the requested platform".
+- `upstream.json` records the same versions for the weekly **Upstream watch** workflow, which opens an issue when a newer stable release exists.
 
 ## Determining the upstream version
 
@@ -18,13 +20,23 @@ Do the same for `go-acme/lego` and `tale/headplane`. Pin lego and Headplane only
 
 ## Applying the bump
 
-1. **Resolve the digests and confirm that the artifact exists for both architectures:**
+1. **Resolve the index digest and check it is the same on both registries.** The tag must list `linux/amd64` and `linux/arm64`:
 
    ```sh
    docker buildx imagetools inspect headscale/headscale:<version>
-   docker buildx imagetools inspect ghcr.io/juanfont/headscale:<version>   # must show the same index digest
+   docker buildx imagetools inspect ghcr.io/juanfont/headscale:<version>   # same "Digest:" line
    ```
 
-2. **Edit `dockerTag`** in `startos/manifest/index.ts` to `headscale/headscale:<version>@sha256:<index digest>`. Upstream tags carry no `v` prefix.
-3. **Re-check every config key the package writes** (`startos/fileModels/`) against the new `config-example.yaml` and changelog. Also check for any new listener, which must stay off or on loopback.
-4. **Update the package version** in `startos/versions/` (see Start9's versions guide), then build with `make` and run `npm test`.
+   Upstream Headscale tags carry no `v` prefix; lego's do.
+
+2. **Edit the `FROM` line** in `images/<image>.Dockerfile`, and the version in `upstream.json`.
+3. **Headscale bumps only:**
+   - Re-check every key that `startos/lib/config.ts` writes against the new `config-example.yaml` and the changelog. A removed or renamed key can be fatal.
+   - Check for any new listener, which must stay off or on loopback.
+   - Update the version in `startos/versions/` (see Start9's versions guide).
+4. **Build and test:**
+
+   ```sh
+   make
+   npm test
+   ```

@@ -7,6 +7,7 @@ Your devices pin the public address you choose in step 2 below. Changing it late
 - [Headscale reference](https://github.com/juanfont/headscale/tree/main/docs/ref) — configuration, access policy, DNS, routes, tags and registration
 - [Connecting clients](https://github.com/juanfont/headscale/tree/main/docs/usage) — how to point Tailscale apps at your Headscale server, per platform
 - [Headplane features](https://github.com/tale/headplane/tree/main/docs/features) — the bundled admin web UI
+- [lego DNS providers](https://go-acme.github.io/lego/dns/) — provider codes and credential names for the wildcard certificate mode
 
 ## What you get on StartOS
 
@@ -20,7 +21,11 @@ Your devices pin the public address you choose in step 2 below. Changing it late
 
 1. **Publish the control server.** On the **Control server** interface, add a public domain, for example `<label>.example.com`. Point that name at your server, and forward TCP port 443 on your router to your server (or use StartTunnel).
 2. **Set the primary URL.** Run the **Set primary URL** task and choose the `https://` address of that domain.
-3. **Optional: wildcard certificate.** Run **Certificate mode**, choose **Wildcard (DNS-01)**, and enter your DNS provider and its credentials. Start with the Let's Encrypt **staging** CA, and switch to production once it works. For the most private setup:
+3. **Optional: wildcard certificate.** Run **Certificate mode** and choose **Wildcard (DNS-01)**.
+   - Enter your DNS provider's lego code (for example `desec` or `cloudflare`) and up to three credentials, such as `DESEC_TOKEN` and its value.
+   - Start with the Let's Encrypt **staging** CA, and switch to production once it works.
+
+   For the most private setup:
    - Delegate the `_acme-challenge` record to a separate DNS zone using a token limited to that record.
    - Add the CAA record shown by **Certificate status**.
 4. **Start the service** and wait for the health checks to turn green.
@@ -33,7 +38,7 @@ Your devices pin the public address you choose in step 2 below. Changing it late
 
 ### Adding devices
 
-Each new device needs its own key from **Create auth key**. A device that logs in without a key shows a login request; approve it with **Approve login request**.
+Each new device needs its own key from **Create auth key**. A device that logs in without a key shows a page with an auth ID; enter that ID and the user name in **Register device**. **List devices** shows every device with its ID.
 
 ### Who can reach what
 
@@ -44,8 +49,8 @@ Each new device needs its own key from **Create auth key**. A device that logs i
 1. Open the **Admin UI** interface. StartOS asks for the password shown by **Show admin UI password** (user name `admin`).
 2. Headplane then asks for an API key: create one with **Create admin UI login key**.
 
-Keep this interface private. If a key may have leaked, run **Expire admin UI keys**.
+Keep this interface private. If a key may have leaked, run **Expire all API keys**.
 
 ### Lost or stolen device
 
-Run **Expire node** to log it out immediately, then **Delete node** to remove it.
+Run **Expire device** to log it out immediately, then **Delete device** to remove it.
