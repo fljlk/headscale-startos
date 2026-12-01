@@ -10,6 +10,7 @@ import {
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { buildHeadplaneConfig, buildHeadscaleConfig } from './lib/config'
+import { legoRunArgs, renewLoop } from './lib/lego'
 import {
   canonicalServerUrl,
   validateServerUrl,
@@ -44,39 +45,6 @@ export const urlProblemMessage = (p: UrlProblem): string =>
       'In wildcard certificate mode the primary URL must be exactly one label under the certificate zone.',
     ),
   })[p]
-
-/** lego `run` for *.<zone>; it obtains or renews only when due. */
-export const legoRun = (
-  acme: {
-    provider: string
-    email: string | null
-    ca: 'staging' | 'production'
-  },
-  zone: string,
-  opts: { randomSleep: boolean },
-): [string, ...string[]] => [
-  '/lego',
-  'run',
-  '--accept-tos',
-  '--server',
-  acme.ca === 'production'
-    ? 'https://acme-v02.api.letsencrypt.org/directory'
-    : 'https://acme-staging-v02.api.letsencrypt.org/directory',
-  ...(acme.email ? ['--email', acme.email] : ['--account-id', 'headscale']),
-  '--dns',
-  acme.provider,
-  '--env-file',
-  PATHS.providerEnv,
-  '--path',
-  PATHS.legoPath,
-  '--cert.name',
-  'wildcard',
-  '--key-type',
-  'ec256',
-  '--domains',
-  `*.${zone}`,
-  ...(opts.randomSleep ? [] : ['--no-random-sleep']),
-]
 
 export const main = sdk.setupMain(async ({ effects }) => {
   // Any change to the stored settings re-runs main.
@@ -199,7 +167,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       .addOneshot('acme-issue' as never, {
         subcontainer: acmeSub,
         exec: {
-          command: legoRun(runArgs, zone, { randomSleep: false }),
+          command: legoRunArgs(runArgs, zone, { randomSleep: false }, PATHS),
           user: RUN_UID,
         },
         requires: ['prepare'],
@@ -207,15 +175,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       .addDaemon('acme-renew' as never, {
         subcontainer: acmeSub,
         exec: {
-          command: [
-            'sh',
-            '-c',
-            `while :; do sleep 43200; ${legoRun(runArgs, zone, {
-              randomSleep: true,
-            })
-              .map((a) => `'${a}'`)
-              .join(' ')} || echo "lego renewal attempt failed" >&2; done`,
-          ],
+          // Arguments go in as positional parameters, never into the shell string.
+          command: renewLoop(
+            legoRunArgs(runArgs, zone, { randomSleep: true }, PATHS),
+          ),
           user: RUN_UID,
         },
         ready: { display: null, fn: () => ({ result: 'success' }) },

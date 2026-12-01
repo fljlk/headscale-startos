@@ -171,6 +171,7 @@ export default {
     186: 'Usuarios',
     187: 'desconectado',
     188: 'conectado',
+    189: 'Introduzca una dirección de correo electrónico válida o deje el campo vacío.',
   },
   de_DE: {
     4: '${count} Schlüssel abgelaufen.',
@@ -342,6 +343,7 @@ export default {
     186: 'Benutzer',
     187: 'offline',
     188: 'online',
+    189: 'Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer.',
   },
   pl_PL: {
     4: 'Wygasłe klucze: ${count}.',
@@ -513,6 +515,7 @@ export default {
     186: 'Użytkownicy',
     187: 'offline',
     188: 'online',
+    189: 'Wpisz prawidłowy adres e-mail albo pozostaw pole puste.',
   },
   fr_FR: {
     4: '${count} clé(s) expirée(s).',
@@ -684,5 +687,6 @@ export default {
     186: 'Utilisateurs',
     187: 'hors ligne',
     188: 'en ligne',
+    189: 'Saisissez une adresse e-mail valide, ou laissez le champ vide.',
   },
 } satisfies Record<string, LangDict>

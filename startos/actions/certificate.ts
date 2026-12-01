@@ -2,6 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import { providerEnv, wildcardCert } from '../fileModels/files'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
+import { isEmail } from '../lib/lego'
 import {
   isProviderCode,
   parseProviderEnv,
@@ -102,6 +103,10 @@ export const certificateMode = sdk.Action.withInput(
     if (!isProviderCode(provider)) {
       throw new Error(i18n('Enter a lego DNS provider code.'))
     }
+    const email = input.email?.trim() || null
+    if (email && !isEmail(email)) {
+      throw new Error(i18n('Enter a valid email address, or leave it empty.'))
+    }
     const lines = [1, 2, 3]
       .map((n) => [raw[`name${n}`]?.trim(), raw[`value${n}`]?.trim()])
       .filter(([k, v]) => k || v)
@@ -124,7 +129,7 @@ export const certificateMode = sdk.Action.withInput(
       certMode: 'wildcard',
       acme: {
         provider,
-        email: input.email?.trim() || null,
+        email,
         ca: input.ca,
       },
     })
