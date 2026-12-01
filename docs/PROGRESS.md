@@ -2,7 +2,28 @@
 
 Running log so a new session can resume. Newest first.
 
-## Status: Phase 3 (implementation) complete — next: Phase 4 (Docker verification + REVIEW.md) → ⛔ CHECKPOINT 3
+## Status: Phase 4 IN PROGRESS (paused 2026-12-01 at the user's request) → then ⛔ CHECKPOINT 3
+
+### Phase 4 (2026-12-01): done so far
+- **Fixes found and committed:**
+  - **Renewal shell injection** (`587927c`): the email was spliced into an `sh -c` string. Now positional `"$@"`, plus email validation. The lego builders moved to `startos/lib/lego.ts` with tests.
+  - **i18n extractor** (`e925412`): it didn't recognise the unquoted keys prettier writes, so a regeneration would have shifted translation indices.
+  - **DNS-credential env file** (`a567235`): lego reads single-quoted values literally, so the old backslash escaping corrupted values. Now written verbatim; values containing `'` are rejected.
+- **Test T3, lego DNS-01 against Pebble** (offline; Pebble v2.10.3 and challtestsrv, both digest-pinned; harness in `~/src/_smoke/p4/test_lego.sh`, outside the repo):
+  - wildcard issuance works as UID 65532 with only `/data/acme` mounted;
+  - files are `wildcard.{crt,key}`, `0600`, and the crt holds the full chain (2 certs);
+  - a second `lego run` skips renewal (not due);
+  - credential values with `$`, a space, `#` and `\` round-trip exactly.
+- **Earlier (Phase 3):** `configtest`, `serve`, `health` and the socket CLI work as 65532; the JSON shapes match the code.
+- **Unit tests:** 29 pass.
+
+### Phase 4: remaining (resume here)
+1. **Read the independent code review.** A background reviewer was started this session; its report may be lost with the pause. If so, run a fresh one.
+2. **T1, StartOS-certificate mode:** Headscale behind an HAProxy TLS-terminating raw-TCP proxy (`haproxy:3.2-alpine@sha256:6e68cf75…4099`), with two `tailscale/tailscale:v1.104.7@sha256:72c1e19e…1be4` clients that log in with auth keys and `tailscale ping` each other. This approximates V1.
+3. **T2, wildcard mode:** Headscale serving the Pebble wildcard cert behind HAProxy SNI passthrough; clients trust the Pebble root. Also check that gRPC listens on loopback only. This approximates V2.
+4. **T4, Headplane:** starts with the generated config, mounted the way the package mounts it (its own folder plus a read-only `config.yaml`), as 65532; then API-key login.
+5. **T5, failure paths:** invalid policy syntax rejected; a bad config fails at `configtest`.
+6. **Report:** write `docs/REVIEW.md` (findings, fixes, test results, residual risks), update PROGRESS, push → ⛔ CHECKPOINT 3.
 
 ### Phase 3 (2026-12-01)
 - **Commit metadata:** rewritten on the user's request so no AI vendor is named. History was re-signed and published with the user's approval. The rule is recorded in the user's global assistant instructions on this PC.
