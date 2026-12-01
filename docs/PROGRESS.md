@@ -2,7 +2,37 @@
 
 Running log so a new session can resume. Newest first.
 
-## Status: Phase 1 (DESIGN) complete — ⛔ CHECKPOINT 2, waiting for "go" to start Phase 2 (repo setup)
+## Status: Phase 2 (repo setup) complete — next: Phase 3 (implementation)
+
+### Phase 2 (2026-12-01, user said "go")
+- **Workspace:** `~/src` is now the packaging workspace (`start-cli s9pk init-workspace`, monorepo @ `f7f29e1f`). The repo lives at `~/src/headscale-startos`. The template at that commit is byte-identical to `start-sdk/v4.1.0`.
+- **GitHub:** **private** repo `fljlk/headscale-startos`, base branch `master`. `next` was created by Start9's `Sync next` workflow (convention).
+  - `Tag and Release` and `Release` are **disabled** here: they need Start9's registry and secrets. Their single run, triggered by the first push, failed harmlessly before tagging anything.
+- **Commits:** the unmodified template is the first commit, followed by small, signed Conventional Commits:
+  - lockfile;
+  - hygiene files;
+  - docs (RECON, DESIGN, ADRs, ENV, PROGRESS);
+  - env scripts;
+  - LICENSE (upstream BSD-3 verbatim) and manifest metadata;
+  - README, instructions, UPDATING;
+  - SECURITY, CONTRIBUTING, CHANGELOG;
+  - lint and tests;
+  - pre-commit;
+  - CI with Dependabot;
+  - upstream watch.
+- **Redaction (ADR 0009):** the server name, LAN IP, Windows user, PC name and root-CA fingerprint are replaced by placeholders in tracked files. Originals are in `docs/private/originals/` (gitignored).
+  - The untracked `.gitleaks.local.toml` blocks the operator domain, server name and LAN IP. It was tested: it catches a staged leak.
+- **Tooling:**
+  - `npm run check|lint|test|format:check`, where eslint extends the SDK base config;
+  - `node --test` with type stripping (bitcoin-core pattern), with 4 repo-convention tests;
+  - pre-commit (local hooks: gitleaks, tsc, eslint, tests).
+- **CI:**
+  - `ci.yml`: checks plus a full-history gitleaks scan with a checksum-verified binary; actions pinned by SHA (checkout v7.0.1 `3d3c42e5…`, setup-node v7.1.0 `949feb24…`). **Green.**
+  - Dependabot (npm and Actions): no PRs needed.
+  - `upstream-watch.yml` ran once by hand: success. It opened fljlk/headscale-startos#1 (lego 5.8.2; the lego pin is still to be chosen in Phase 3).
+- **Build:** `make x86 arm` works in the new workspace. It is still the template's hello-world scaffold, so it is **not** to be sideloaded.
+- **New fact:** **Headscale 0.29.8** was released on 2026-11-26. It is a patch fix needed for Tailscale clients v1.106 and newer. Target changed from 0.29.7 to **0.29.8**; digests are to be resolved in Phase 3.
+- **Lesson:** gitleaks flagged two keyring checksums in `root-install.sh`. These were false positives, allowlisted inline. The commit had gone through because a pipe hid gitleaks' exit code; it was fixed by amending before any push. Hooks and CI now check the exit status properly.
 
 ### CHECKPOINT 2 decisions, round 2 (2026-12-01, user)
 - **Admin UI: yes.** Headplane bundled, private, with a StartOS `proxy.auth` gate and API-key login (ADR 0011). Image `ghcr.io/tale/headplane:0.8.2` index `sha256:b053a0a6699d0a67be3f0d9bae8e7dbe35ed67ae8448412adcbad7ea49866faa`.
