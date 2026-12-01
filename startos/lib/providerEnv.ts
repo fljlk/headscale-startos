@@ -1,0 +1,61 @@
+// Pure parsing of DNS-provider credentials entered as KEY=VALUE lines
+// (no SDK imports), unit-tested in test/providerEnv.test.ts.
+
+export type ProviderEnvResult =
+  | { ok: true; entries: [string, string][] }
+  | {
+      ok: false
+      line: number
+      reason: 'syntax' | 'key' | 'duplicate' | 'empty'
+    }
+
+const KEY_RE = /^[A-Z][A-Z0-9_]{1,63}$/
+
+/**
+ * Parse `KEY=VALUE` lines. Blank lines and `#` comments are ignored. Keys must
+ * be upper-case environment-variable names; values are taken verbatim after
+ * the first `=` (no quoting, no interpolation), so secrets are never mangled.
+ */
+export function parseProviderEnv(text: string): ProviderEnvResult {
+  const entries: [string, string][] = []
+  const seen = new Set<string>()
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]
+    const line = raw.trim()
+    if (line === '' || line.startsWith('#')) continue
+    const eq = line.indexOf('=')
+    if (eq <= 0) return { ok: false, line: i + 1, reason: 'syntax' }
+    const key = line.slice(0, eq).trim()
+    const value = line.slice(eq + 1).trim()
+    if (!KEY_RE.test(key)) return { ok: false, line: i + 1, reason: 'key' }
+    if (seen.has(key)) return { ok: false, line: i + 1, reason: 'duplicate' }
+    if (value === '') return { ok: false, line: i + 1, reason: 'empty' }
+    if (/[\n\0]/.test(value))
+      return { ok: false, line: i + 1, reason: 'syntax' }
+    seen.add(key)
+    entries.push([key, value])
+  }
+  if (entries.length === 0) return { ok: false, line: 0, reason: 'empty' }
+  return { ok: true, entries }
+}
+
+/**
+ * Render entries as a dotenv file for `lego --env-file`. Values are
+ * single-quoted with embedded single quotes escaped, so `$`, spaces and `#`
+ * survive unchanged.
+ */
+export function renderProviderEnv(entries: [string, string][]): string {
+  return (
+    entries
+      .map(
+        ([k, v]) => `${k}='${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`,
+      )
+      .join('\n') + '\n'
+  )
+}
+
+/** lego provider codes are lower-case words, e.g. "cloudflare", "desec". */
+export function isProviderCode(value: string): boolean {
+  return /^[a-z][a-z0-9.-]{1,40}$/.test(value)
+}
