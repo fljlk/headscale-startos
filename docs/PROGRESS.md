@@ -2,7 +2,22 @@
 
 Running log so a new session can resume. Newest first.
 
-## Status: Phase 2 (repo setup) complete — next: Phase 3 (implementation)
+## Status: Phase 3 (implementation) complete — next: Phase 4 (Docker verification + REVIEW.md) → ⛔ CHECKPOINT 3
+
+### Phase 3 (2026-12-01)
+- **Commit metadata:** rewritten on the user's request so no AI vendor is named. History was re-signed and published with the user's approval. The rule is recorded in the user's global assistant instructions on this PC.
+- **Key audit:** every git object was checked against every local private key. No private key material anywhere; the only hits are the public signing key documented in ENV.md.
+- **Implementation:**
+  - pure tested modules: config, validation, credentials (24 unit tests);
+  - the integrated service: images, state, interfaces, main, 21 actions, init, `0.29.8:0`, generated i18n;
+  - least-privilege mounts for lego and Headplane;
+  - docs synced, CI `check:i18n`.
+- **Resolved:**
+  - V3: pins in `images/*.Dockerfile`, since a digest in `dockerTag` fails at pack.
+  - V5: the primary-URL filter.
+  - Part of V8: on local Docker, `configtest`, `serve`, `health` and the socket CLI work as UID 65532, and the JSON shapes match the code.
+- **Lego:** pinned to v5.6.0 under the 14-day rule; fljlk/headscale-startos#1 tracks 5.8.x.
+- **Commits:** the service is one commit because the hook type-checks the staged tree and the files are interdependent.
 
 ### Phase 2 (2026-12-01, user said "go")
 - **Workspace:** `~/src` is now the packaging workspace (`start-cli s9pk init-workspace`, monorepo @ `f7f29e1f`). The repo lives at `~/src/headscale-startos`. The template at that commit is byte-identical to `start-sdk/v4.1.0`.
