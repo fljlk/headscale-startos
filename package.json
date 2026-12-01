@@ -1,5 +1,12 @@
 {
   "name": "headscale-startos",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint startos",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "format:check": "prettier --config node_modules/@start9labs/start-sdk/prettier.config.json --check startos"
+  },
   "dependencies": {
     "@start9labs/start-sdk": "4.1.0"
   },
