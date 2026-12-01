@@ -29,8 +29,12 @@ for (const file of walk(join(ROOT, 'startos'))) {
 
 const current = readFileSync(DICT, 'utf8')
 const existing = new Map()
-for (const m of current.matchAll(/^\s+((['"])(?:\\.|(?!\2)[^\\])*\2): (\d+),$/gm)) {
-  existing.set(eval(m[1]), Number(m[3]))
+// Keys are quoted strings, or bare identifiers where prettier drops the quotes
+// (quoteProps "as-needed"), e.g. `online: 189,`.
+for (const m of current.matchAll(
+  /^\s+(?:((['"])(?:\\.|(?!\2)[^\\])*\2)|([A-Za-z_$][\w$]*)): (\d+),$/gm,
+)) {
+  existing.set(m[1] !== undefined ? eval(m[1]) : m[3], Number(m[4]))
 }
 
 let next = Math.max(-1, ...existing.values()) + 1
