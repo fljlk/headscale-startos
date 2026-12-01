@@ -22,6 +22,12 @@ repos:
         language: system
         pass_filenames: false
         files: '^(startos/.*\.ts|eslint\.config\.mjs)$'
+      - id: i18n-dictionary
+        name: i18n dictionary up to date
+        entry: npm run --silent check:i18n
+        language: system
+        pass_filenames: false
+        files: '^startos/'
       - id: unit-tests
         name: unit tests
         entry: npm test --silent
