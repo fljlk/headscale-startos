@@ -4,11 +4,11 @@ import { long, short } from './i18n'
 export const manifest = setupManifest({
   id: 'headscale',
   title: 'Headscale',
-  license: 'MIT', // TODO: match the upstream project's license
-  packageRepo: 'https://github.com/REPLACE_ME/headscale-startos', // TODO: set the packaging repo URL
-  upstreamRepo: 'https://github.com/REPLACE_ME/REPLACE_ME', // TODO: set the upstream project URL
-  marketingUrl: 'https://REPLACE_ME', // TODO: set or remove
-  donationUrl: 'https://REPLACE_ME', // TODO: set or remove
+  license: 'BSD-3-Clause',
+  packageRepo: 'https://github.com/fljlk/headscale-startos',
+  upstreamRepo: 'https://github.com/juanfont/headscale',
+  marketingUrl: 'https://headscale.net/',
+  donationUrl: 'https://ko-fi.com/headscale',
   description: { short, long },
   // 'example-volume' is an arbitrary id — name volumes whatever suits the
   // service. It must match the volumeId mounted in startos/main.ts and the
