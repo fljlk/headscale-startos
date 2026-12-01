@@ -1,6 +1,10 @@
 import { setupManifest } from '@start9labs/start-sdk'
 import { long, short } from './i18n'
 
+// Every image is upstream's, unmodified, pinned by multi-arch index digest in a
+// one-line Dockerfile (ADR 0006). A digest in `dockerTag` is rejected at pack
+// time ("image archive has no image for the requested platform"), so the pin
+// lives in each Dockerfile's FROM line instead.
 export const manifest = setupManifest({
   id: 'headscale',
   title: 'Headscale',
@@ -10,16 +14,18 @@ export const manifest = setupManifest({
   marketingUrl: 'https://headscale.net/',
   donationUrl: 'https://ko-fi.com/headscale',
   description: { short, long },
-  // 'example-volume' is an arbitrary id — name volumes whatever suits the
-  // service. It must match the volumeId mounted in startos/main.ts and the
-  // volume backed up in startos/backups.ts.
-  volumes: ['example-volume'],
+  volumes: ['main'],
   images: {
-    // 'example-image' is an arbitrary id — it must match the imageId used in
-    // startos/main.ts. TODO: replace the hello-world image with your service's
-    // image — set dockerTag (or add a Dockerfile) and rename this key.
-    'example-image': {
-      source: { dockerTag: 'ghcr.io/start9labs/hello-world:2.0.0' },
+    headscale: {
+      source: { dockerBuild: { dockerfile: './images/headscale.Dockerfile' } },
+      arch: ['x86_64', 'aarch64'],
+    },
+    lego: {
+      source: { dockerBuild: { dockerfile: './images/lego.Dockerfile' } },
+      arch: ['x86_64', 'aarch64'],
+    },
+    headplane: {
+      source: { dockerBuild: { dockerfile: './images/headplane.Dockerfile' } },
       arch: ['x86_64', 'aarch64'],
     },
   },
