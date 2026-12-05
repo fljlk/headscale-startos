@@ -98,7 +98,7 @@ The package exposes up to two interfaces.
 **`control`, two certificate modes:**
 
 - **StartOS certificate** (default): StartOS terminates TLS with its own certificate (Let's Encrypt for public domains) and forwards raw TCP to Headscale. StartOS doesn't parse HTTP here, so Tailscale's protocol upgrade passes through.
-- **Wildcard (DNS-01)**: StartOS passes the TLS stream through untouched, routed by hostname on the same port 443 as other services. Headscale serves a `*.<zone>` certificate that lego obtains through the operator's DNS provider.
+- **Wildcard (DNS-01)**: StartOS passes the TLS stream through untouched, routed by hostname on the same port 443 as other services. Headscale serves a `*.<zone>` certificate that lego obtains through the operator's DNS provider. Setup, including a DNS token limited to one record and CAA pinning: [docs/wildcard-certificate.md](docs/wildcard-certificate.md).
 
 Tailscale clients need the control server reachable over HTTPS on port 443 at a public domain. The server's own Tailscale service, and Headplane in wildcard mode, reach it through that public name. That needs NAT loopback on the router, or a domain published through StartTunnel.
 

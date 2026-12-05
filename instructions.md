@@ -25,8 +25,8 @@ Your devices pin the public address you choose in step 2 below. Changing it late
    - Enter your DNS provider's lego code (for example `desec` or `cloudflare`) and up to three credentials, such as `DESEC_TOKEN` and its value.
    - Start with the Let's Encrypt **staging** CA, and switch to production once it works.
 
-   For the most private setup:
-   - Delegate the `_acme-challenge` record to a separate DNS zone using a token limited to that record.
+   For the most private setup, follow the [wildcard certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md):
+   - Delegate the `_acme-challenge` record to a free deSEC zone with a token limited to that one record.
    - Add the CAA record shown by **Certificate status**.
 4. **Start the service** and wait for the health checks to turn green.
 5. **Create a user** with **Create user**.
