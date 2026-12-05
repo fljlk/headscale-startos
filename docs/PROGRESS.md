@@ -2,48 +2,29 @@
 
 Running log so a new session can resume. Newest first.
 
-## Status: Phase 4 IN PROGRESS (paused 2026-12-01 at the user's request) → then ⛔ CHECKPOINT 3
+## Status: Phase 4 (verification) complete — ⛔ CHECKPOINT 3, waiting for "go" for Phase 5 Stage 1 (private-only install on the server)
 
-### Phase 4 (2026-12-01): done so far
-- **Fixes found and committed:**
-  - **Renewal shell injection** (`587927c`): the email was spliced into an `sh -c` string. Now positional `"$@"`, plus email validation. The lego builders moved to `startos/lib/lego.ts` with tests.
-  - **i18n extractor** (`e925412`): it didn't recognise the unquoted keys prettier writes, so a regeneration would have shifted translation indices.
-  - **DNS-credential env file** (`a567235`): lego reads single-quoted values literally, so the old backslash escaping corrupted values. Now written verbatim; values containing `'` are rejected.
-- **Test T3, lego DNS-01 against Pebble** (offline; Pebble v2.10.3 and challtestsrv, both digest-pinned; harness in `~/src/_smoke/p4/test_lego.sh`, outside the repo):
-  - wildcard issuance works as UID 65532 with only `/data/acme` mounted;
-  - files are `wildcard.{crt,key}`, `0600`, and the crt holds the full chain (2 certs);
-  - a second `lego run` skips renewal (not due);
-  - credential values with `$`, a space, `#` and `\` round-trip exactly.
-- **Earlier (Phase 3):** `configtest`, `serve`, `health` and the socket CLI work as 65532; the JSON shapes match the code.
-- **Unit tests:** 29 pass.
-
-### Independent code review (received 2026-12-01, after the pause): findings to process
-- **Already fixed:**
-  - email shell injection in the renew loop (`587927c`);
-  - env-file quoting, confirmed by the Docker test (`a567235`).
-- **Disproved by test:** "lego v5 `run` always re-issues". The second run logged "Skip renewal" (T3).
-- **Open, to fix:**
-  - (a) **Certificate status picks the wrong ACME account.** It takes the first `accounts/*/*/account.json`, and staging sorts before production. It must select the configured CA's account directory; check the v5 layout first.
-  - (b) **Headscale can read every secret.** `hsSub` mounts the whole volume, and 65532 owns `provider.env` and `cookie_secret`; `store.json` (gate password) is about 0644. Fix:
-    - mount only `headscale`, `run`, `config` and the certificate files into Headscale;
-    - give lego a distinct UID;
-    - chmod 600 `store.json`.
-  - (c) **Every settings change restarts every daemon.** With a static `Daemons` chain, any `.const` change re-runs main and restarts all daemons; `HEADSCALE_STARTOS_REV` has no effect (diffing only exists in `Daemons.dynamic`). Verify in SDK `Daemons.ts`, then narrow the `.const` selectors or use `Daemons.dynamic`, and fix the comment.
-  - (d) **Certificate/key race on renewal:** the watcher fires on `.crt` before `.key` is written. Watch a marker written after save instead (deploy hook, DESIGN §6).
-  - (e) **Drift from the spec:**
-    - the DB-version guard promised in DESIGN §8 / S10 is missing; implement it or amend the docs;
-    - ADR 0011 still says Headplane uses loopback in wildcard mode; amend it;
-    - `provider.env` is kept after switching back to the StartOS certificate; delete it on switch;
-    - `cookie_secure` blocks login on HTTP addresses (documented); the gate password travels in cleartext there, so document that too.
-  - (f) **`config_strict` is a no-op** in Headplane 0.8.2; drop it.
-
-### Phase 4: remaining (resume here)
-1. Fix review items (a) to (f) above, with tests where pure.
-2. **T1, StartOS-certificate mode:** Headscale behind an HAProxy TLS-terminating raw-TCP proxy (`haproxy:3.2-alpine@sha256:6e68cf75…4099`), with two `tailscale/tailscale:v1.104.7@sha256:72c1e19e…1be4` clients that log in with auth keys and `tailscale ping` each other. This approximates V1.
-3. **T2, wildcard mode:** Headscale serving the Pebble wildcard cert behind HAProxy SNI passthrough; clients trust the Pebble root. Also check that gRPC listens on loopback only. This approximates V2.
-4. **T4, Headplane:** starts with the generated config, mounted the way the package mounts it (its own folder plus a read-only `config.yaml`), as 65532; then API-key login.
-5. **T5, failure paths:** invalid policy syntax rejected; a bad config fails at `configtest`.
-6. **Report:** write `docs/REVIEW.md` (findings, fixes, test results, residual risks), update PROGRESS, push → ⛔ CHECKPOINT 3.
+### Phase 4 (2026-12-01 → 2026-12-05)
+- **Full report:** `docs/REVIEW.md` (findings F1–F14, test results, verification items, what only StartOS can confirm, residual risks).
+- **Fixed during Phase 4 (all committed and pushed):**
+  - F1, renewal shell injection;
+  - F2, credential env-file format;
+  - F3, Headplane failing to start;
+  - F4/F5, least-privilege mounts for lego, Headplane and Headscale;
+  - F6, `Daemons.dynamic`, so only affected daemons restart;
+  - F7, CAA record for the correct ACME account;
+  - F8, certificate/key renewal race;
+  - F9, i18n index stability;
+  - F10, credentials erased when leaving wildcard mode;
+  - F11/F12, docs and a dead setting.
+- **Docker tests** (`test/docker/`, reproducible):
+  - T1, StartOS-certificate mode: 3 Tailscale v1.104.7 clients log in; the same-user policy is enforced; no gRPC or metrics listener.
+  - T2, wildcard mode: the same, through SNI passthrough; gRPC on loopback only.
+  - T3, lego DNS-01 against Pebble.
+  - T4, Headplane startup and API-key login.
+  - T5, failure paths.
+- **Unit tests:** 29 pass. CI is green.
+- **Next, Phase 5 Stage 1:** private-only install on the production server. No DNS or router changes; the existing Tailscale service is untouched; a LAN Tailscale test client trusts the StartOS root CA. Each step needs the user's approval.
 
 ### Phase 3 (2026-12-01)
 - **Commit metadata:** rewritten on the user's request so no AI vendor is named. History was re-signed and published with the user's approval. The rule is recorded in the user's global assistant instructions on this PC.
