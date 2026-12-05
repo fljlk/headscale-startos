@@ -32,6 +32,7 @@ Severity reflects impact on a real install.
 | F12 | Nit | `config_strict` is not read by Headplane 0.8.2 | Independent review | **Removed** `7804a5b` |
 | F13 | (High if true) | Suspected: `lego run` re-issues on every start, causing a restart loop and rate limits | Independent review (suspected) | **Disproved** by T3: second run logs "Skip renewal" |
 | F14 | — | A digest in the manifest's `dockerTag` fails at pack time | Phase 3 test (V3) | **Resolved**: digest-pinned `images/*.Dockerfile` (ADR 0006); aarch64 binary verified |
+| F15 | Low | DNS settings accepted a base domain clashing with the primary URL, which would stop Headscale at its next start | Phase 5 Stage 1 on StartOS | **Fixed** `8d86d2e`: rejected up front |
 
 **Confirmed correct by the independent review against source:**
 - every Headscale CLI subcommand and flag used by the actions;

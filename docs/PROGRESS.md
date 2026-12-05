@@ -2,7 +2,31 @@
 
 Running log so a new session can resume. Newest first.
 
-## Status: Phase 4 (verification) complete — ⛔ CHECKPOINT 3, waiting for "go" for Phase 5 Stage 1 (private-only install on the server)
+## Status: Phase 5 Stage 1 complete (private install on the server, all green) — next: decide uninstall/reinstall and backup tests, then Stage 2
+
+### Phase 5 Stage 1 (2026-12-05)
+- **Results:** `docs/TEST-REPORT.md`.
+- **Installed on the server:** `0.29.8:0` from `187e6c7`, via CLI sideload with the user's approval.
+- **Placeholder address:** a public domain `hs-stage1.example.com` with the Local Root CA (no LE, no DNS, no forward), so the service could start.
+- **Confirmed on real StartOS:**
+  - V1: Tailscale clients log in through StartOS TLS termination with raw TCP;
+  - V4: non-root with narrow mounts;
+  - V5: the picker offers public domains only;
+  - `Daemons.dynamic`: a password rotation doesn't restart Headscale, while a setting change does;
+  - the gate, the policy safety net, certificate status and the actions over the CLI.
+- **F15 fixed:** DNS settings now refuse a base domain that clashes with the primary URL.
+- **State on the server now:**
+  - Headscale running with the placeholder domain;
+  - test user `alice` with two offline test devices;
+  - the admin UI gate password rotated.
+- **Open:**
+  - uninstall/reinstall (doubles as removing the placeholder);
+  - backup/restore (needs a dedicated target);
+  - Stage 2 prerequisites from the user: the label, the challenge-zone DNS provider and scoped token, the DNS records, the router forward.
+- **CLI notes for actions:**
+  - form actions: `get-input --format json` gives an `eventId`; then `run --event-id <id>` with the input JSON on stdin;
+  - actions without a form: `null` on stdin;
+  - results print as text.
 
 ### Phase 4 (2026-12-01 → 2026-12-05)
 - **Full report:** `docs/REVIEW.md` (findings F1–F14, test results, verification items, what only StartOS can confirm, residual risks).
