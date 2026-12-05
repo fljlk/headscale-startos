@@ -123,7 +123,6 @@ export function buildHeadplaneConfig(s: {
           : `http://127.0.0.1:${CONTROL_PORT}`,
       public_url: s.serverUrl,
       config_path: PATHS.config,
-      config_strict: true,
     },
     integration: {
       agent: { enabled: false },
