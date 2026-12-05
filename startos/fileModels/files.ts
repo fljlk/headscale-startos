@@ -41,8 +41,18 @@ export const cookieSecret = FileHelper.string({
   subpath: '/headplane/cookie_secret',
 })
 
-/** The wildcard certificate (bundle) lego maintains; read for expiry and restarts. */
+/** The wildcard certificate (bundle) lego maintains; read for expiry. */
 export const wildcardCert = FileHelper.string({
   base: sdk.volumes.main,
   subpath: '/acme/lego/certificates/wildcard.crt',
+})
+
+/**
+ * lego's certificate metadata, written after the .crt and .key (lego v5.6.0
+ * write order: crt, issuer.crt, key, json). Watched to restart Headscale on
+ * renewal without catching a new certificate paired with the old key.
+ */
+export const wildcardCertMeta = FileHelper.string({
+  base: sdk.volumes.main,
+  subpath: '/acme/lego/certificates/wildcard.json',
 })
