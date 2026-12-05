@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  baseDomainClashes,
   canonicalServerUrl,
   isDomain,
   isDuration,
@@ -91,4 +92,12 @@ test('durations', () => {
     assert.ok(!isDuration(d), d)
   }
   assert.ok(isDuration('0', true))
+})
+
+test('baseDomainClashes guards the DNS settings action', () => {
+  assert.ok(baseDomainClashes('https://hs.example.com', 'example.com'))
+  assert.ok(baseDomainClashes('https://hs.example.com', 'hs.example.com'))
+  assert.ok(!baseDomainClashes('https://hs.example.com', 'tailnet.internal'))
+  assert.ok(!baseDomainClashes('https://hs.notexample.com', 'example.com'))
+  assert.ok(!baseDomainClashes('not a url', 'example.com'))
 })

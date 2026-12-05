@@ -2,7 +2,11 @@ import { isIP } from 'node:net'
 import { policyCandidate, policyFile } from '../fileModels/files'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { isDuration, validateBaseDomain } from '../lib/validate'
+import {
+  baseDomainClashes,
+  isDuration,
+  validateBaseDomain,
+} from '../lib/validate'
 import { DEFAULT_POLICY } from '../lib/policy'
 import { sdk } from '../sdk'
 import { PATHS, withHeadscaleCli } from '../utils'
@@ -111,6 +115,15 @@ export const dnsSettings = sdk.Action.withInput(
     const baseDomain = input.baseDomain.trim().toLowerCase()
     if (!validateBaseDomain(baseDomain)) {
       throw new Error(i18n('The base domain is not a valid domain name.'))
+    }
+    // Refuse up front what would otherwise stop Headscale at the next start.
+    const primary = await storeJson.read((s) => s.primaryUrl).once()
+    if (primary && baseDomainClashes(primary, baseDomain)) {
+      throw new Error(
+        i18n(
+          'The base domain must not equal the primary URL host or be a parent of it.',
+        ),
+      )
     }
     const nameservers = (input.nameservers ?? '')
       .split(',')

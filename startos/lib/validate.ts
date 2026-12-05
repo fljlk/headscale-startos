@@ -68,6 +68,18 @@ export function validateServerUrl(
   return null
 }
 
+/** True when a MagicDNS base domain equals the URL's host or is a parent of it. */
+export function baseDomainClashes(url: string, baseDomain: string): boolean {
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  const base = baseDomain.toLowerCase()
+  return host === base || host.endsWith(`.${base}`)
+}
+
 /** The canonical server_url form: scheme and host only, no port or path. */
 export function canonicalServerUrl(url: string): string {
   const u = new URL(url)

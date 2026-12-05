@@ -173,6 +173,7 @@ export default {
     188: 'conectado',
     189: 'Introduzca una dirección de correo electrónico válida o deje el campo vacío.',
     190: 'Cambie primero a Let’s Encrypt producción.',
+    191: 'El dominio base no debe ser igual al host de la URL principal ni un dominio padre de este.',
   },
   de_DE: {
     4: '${count} Schlüssel abgelaufen.',
@@ -346,6 +347,7 @@ export default {
     188: 'online',
     189: 'Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer.',
     190: 'Wechseln Sie zuerst zu Let’s Encrypt Produktion.',
+    191: 'Die Basisdomain darf weder dem Host der primären URL entsprechen noch dessen übergeordnete Domain sein.',
   },
   pl_PL: {
     4: 'Wygasłe klucze: ${count}.',
@@ -519,6 +521,7 @@ export default {
     188: 'online',
     189: 'Wpisz prawidłowy adres e-mail albo pozostaw pole puste.',
     190: 'Najpierw przełącz na Let’s Encrypt produkcyjny.',
+    191: 'Domena bazowa nie może być równa hostowi głównego adresu URL ani być jego domeną nadrzędną.',
   },
   fr_FR: {
     4: '${count} clé(s) expirée(s).',
@@ -692,5 +695,6 @@ export default {
     188: 'en ligne',
     189: 'Saisissez une adresse e-mail valide, ou laissez le champ vide.',
     190: 'Passez d’abord à Let’s Encrypt production.',
+    191: 'Le domaine de base ne doit ni être égal à l’hôte de l’URL principale, ni en être un domaine parent.',
   },
 } satisfies Record<string, LangDict>
