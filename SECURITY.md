@@ -24,7 +24,7 @@ This package deliberately departs from upstream defaults where they are weaker. 
 | S7 | Image referenced by tag | Every image pinned by digest; Docker Hub and GHCR cross-checked |
 | S8 | Image runs as root | Non-root where StartOS allows it |
 | S9 | Embedded DERP (opens public UDP/3478) | Off |
-| S10 | Version skips are possible in naive wrappers | One minor at a time; a database written by a skipped version blocks start with a message |
+| S10 | Version skips are possible in naive wrappers | One minor at a time; Headscale refuses to start on a database from a skipped minor, and the logs say why |
 | S11 | — | LICENSE and manifest both BSD-3-Clause |
 | S12 | — | gitleaks in pre-commit and CI; Dependabot; third-party Actions pinned by SHA |
 | S13 | All client DNS forced to Cloudflare | Clients keep their own resolvers unless you choose otherwise |
@@ -38,12 +38,15 @@ This package deliberately departs from upstream defaults where they are weaker. 
 | Noise private key | `/data/headscale/noise_private.key` | The server identity. Losing it forces every device to log in again |
 | Pre-auth keys | Database, bcrypt-hashed by Headscale | Plain text is shown once by the action |
 | API keys (admin UI) | Database, hashed by Headscale | Admin-equivalent. Short expiry; "Expire admin UI keys" revokes them all |
-| Admin UI gate password, Headplane session secret | `/data/store.json`, `/data/headplane/` (`0600`) | Rotatable by action |
+| Admin UI gate password | `/data/store.json` | StartOS needs it in clear to enforce the gate. No unprivileged container mounts `store.json`; only the root-run, short-lived action containers see the whole volume. Rotatable by action |
+| Headplane session secret | `/data/headplane/cookie_secret` (`0600`) | Visible only to the Headplane container |
 | DNS-provider credentials (wildcard mode) | `/data/acme/provider.env` (`0600`) | Never shown back, logged or passed on a command line. Scope them as narrowly as your provider allows |
 
 All of the above is included in StartOS backups, which are encrypted.
 
 ## Residual risks
+
+- **Gate password over HTTP:** on a plain-HTTP address of the admin UI (LAN `http://`, Tor `.onion`), the StartOS gate password is sent without TLS. Use the HTTPS addresses.
 
 - **API exposure:** the `/api/v1` REST API is reachable on the public control address, as upstream; it requires an API key.
 - **Hostname visibility:** the wildcard certificate keeps the hostname out of CT logs only. It is still visible through DNS, TLS SNI and passive-DNS datasets.

@@ -56,7 +56,7 @@ Internet ─443─► router (port forward) ─► StartOS TLS listener (SNI rou
 | `/data/headscale/db.sqlite` (+`-wal`, `-shm`) | Headscale database | Headscale |
 | `/data/headscale/noise_private.key` | Server identity that clients pin | Headscale (first start) |
 | `/data/run/headscale.sock` | CLI socket (`0770`) | Headscale |
-| `/data/acme/` | lego account key, certificates, `provider.env` (`0600`), `state.json` | lego (mode B) |
+| `/data/acme/` | lego account key, certificates (`wildcard.{crt,key,json}`), `provider.env` (`0600`) | lego (mode B) |
 
 Headscale is started as `headscale serve -c /data/config/config.yaml`.
 
@@ -142,8 +142,7 @@ Generated from a zod file model ([Convention] pattern).
    - Grace period: 30 s.
 5. **`acme-renew` daemon (mode B):**
    - An `sh` loop: `lego run …` (it renews only when due), then sleep for 12 h ± jitter.
-   - A deploy hook writes `/data/acme/state.json` (`notAfter`, `renewedAt`).
-   - `setupMain` subscribes to `state.json` with `.const()`, so a renewal restarts Headscale ([Convention] reactivity; Headscale only loads certificates at startup, `app.go:1119`).
+   - **Implemented (2026-12-05):** `main` returns `sdk.Daemons.dynamic`, which restarts only daemons whose definition or `uses` changed. It watches `wildcard.json`, which lego writes after the `.crt` and `.key`, and passes it to `configtest` and `headscale` as `uses`. A renewal therefore restarts only those two, never pairing a new certificate with the old key. Headscale loads certificates only at startup (`app.go:1119`).
 
 **Health checks shown to the user:**
 - **Control server:** the readiness check above.
@@ -180,7 +179,7 @@ Tasks: the critical primary-URL task, and in mode B a critical "complete certifi
 - **Restore:** the volume is restored whole. On the next start, `config.yaml` is regenerated from `store.json`.
 - **Update:**
   - The version graph only accepts updates from the previous Headscale minor (ADR 0007).
-  - A pre-start check compares the database's stored Headscale version with the packaged one. If they are more than one minor apart, it shows "update to the intermediate version first" instead of letting Headscale fail. **[verify]** where Headscale stores that version.
+  - **Skipped minors (amended 2026-12-05):** Headscale itself refuses to start on a database more than one minor behind (`hscontrol/db/versioncheck.go`). The service then fails at the `configtest` step, with the reason in the logs. A package-side guard with a friendlier message will ship with the first release that crosses a minor, since nothing can be skipped before then.
 - **First version:** `0.29.7:0`, with `down: IMPOSSIBLE`.
 
 ## 9. Backups
@@ -202,7 +201,7 @@ Tasks: the critical primary-URL task, and in mode B a critical "complete certifi
 | S7 | All images digest-pinned; Docker Hub vs GHCR cross-check in CI (ADR 0006) |
 | S8 | Non-root (UID 65532) via `idmap` or `chown`, else documented limitation **[verify]** |
 | S9 | Embedded DERP off |
-| S10 | One minor at a time; pre-upgrade backup advice; DB-version guard (ADR 0007) |
+| S10 | One minor at a time; pre-upgrade backup advice; Headscale's own skipped-minor refusal at start (ADR 0007) |
 | S11 | LICENSE and manifest both BSD-3-Clause |
 | S12 | gitleaks pre-commit and CI; Dependabot for npm and Actions (SHA-pinned third-party actions) |
 | S13 | Clients keep their own DNS; no third-party resolver forced (ADR 0008) |
@@ -225,7 +224,7 @@ Tasks: the critical primary-URL task, and in mode B a critical "complete certifi
 | | DNS credential stolen from the box | Scoped token, CNAME delegation, CAA `accounturi` (ADR 0002); encrypted backups |
 | **D**enial of service | Bad config or policy bricks the service | `configtest` oneshot; policy check before apply; health messages instead of crash loops |
 | | Certificate expiry | Renew loop; expiry health check |
-| | Skipped minor version | Version graph and DB-version guard |
+| | Skipped minor version | Version graph; Headscale refuses a skipped minor at start |
 | **E**levation of privilege | Another StartOS service talks to gRPC or the socket | gRPC on loopback; socket on the private volume; only the `api` port is bound on the bridge |
 | | Container escape as root | Non-root if feasible (S8) |
 
@@ -325,5 +324,5 @@ Details for stages 2 and 3:
 | V4 | `idmap` / non-root works for Headscale on the volume | `chown` oneshot; else UID 0 limitation |
 | V5 | `setupPrimaryUrl` filter can express "public domain only" | **Resolved:** `filter: { visibility: 'public', kind: 'domain' }`; the pre-start check validates as well |
 | V6 | Version graph can refuse multi-minor jumps | Deferred to the first minor upgrade. Headscale itself refuses a skipped minor at start (`versioncheck.go`) |
-| V7 | lego deploy hook can write `state.json` from the Alpine image | Renew loop writes it after `lego run` |
+| V7 | lego deploy hook can write `state.json` from the Alpine image | **Superseded:** no hook is needed. `wildcard.json`, written last by lego, is the restart trigger |
 | V8 | Headscale runs `configtest` and `health` without a running server (configtest) or over the socket from a temp subcontainer (health) | Adjust the commands |

@@ -19,7 +19,7 @@ The image is `ghcr.io/tale/headplane:0.8.2`:
 ## Decision
 
 - **Daemon:** a second daemon, `headplane`, with its own image (digest-pinned, ADR 0006). It requires the `headscale` daemon. Configuration:
-  - `headscale.url: http://127.0.0.1:8080`, since subcontainers share the service's network namespace;
+  - `headscale.url: http://127.0.0.1:8080` in StartOS-certificate mode, since subcontainers share the service's network namespace. In wildcard mode Headscale serves TLS valid only for the public name, so Headplane calls the public URL instead; that needs NAT loopback or StartTunnel (amended 2026-12-05);
   - `headscale.config_path` pointing at the generated `config.yaml`, mounted **read-only**;
   - `cookie_secret_path` pointing at a `0600` file generated at install;
   - integrations (docker, kubernetes, proc, agent) and OIDC all **off**.

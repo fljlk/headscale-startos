@@ -38,12 +38,12 @@ The package runs three upstream images, unmodified, for x86_64 and aarch64. Each
 
 | Subcontainer | Image | Runs as | Mounts | Purpose |
 |---|---|---|---|---|
-| `headscale` | `headscale/headscale` (distroless) | UID 65532 | whole volume | `headscale serve`, and `configtest` before it |
+| `headscale` | `headscale/headscale` (distroless) | UID 65532 | `/data/config` (read-only), `/data/headscale`, `/data/run`, plus the certificate folder (read-only) in wildcard mode | `headscale serve`, and `configtest` before it |
 | `prepare` | `goacme/lego` (Alpine) | root | whole volume | Oneshot at every start: creates folders, sets ownership to 65532 and file modes |
 | `lego` | `goacme/lego` | UID 65532 | `/data/acme` only | Wildcard mode only: issues `*.<zone>` before start, then tries renewal twice a day |
 | `headplane` | `ghcr.io/tale/headplane` | UID 65532 | `/data/headplane`, plus `config.yaml` read-only | Admin web UI, while enabled |
 | `headscale-cli` | `headscale/headscale` | root | whole volume | Short-lived, per action: runs the `headscale` CLI against the unix socket |
-| `lego-status` | `goacme/lego` | root | whole volume | Short-lived: reads the ACME account URL for **Certificate status** |
+| `lego-status` | `goacme/lego` | root | `/data/acme` (read-only) | Short-lived: reads the configured CA's ACME account URL for **Certificate status** |
 
 ## Volume and Data Layout
 
@@ -120,7 +120,7 @@ Changing the primary URL later logs every device out.
 
 ## Actions
 
-Settings changes restart the affected daemons; clients reconnect within seconds. The CLI actions need the service running. Nothing is destructive unless stated.
+A settings change restarts only the daemons it affects. For example, rotating the admin UI password restarts nothing, and a DNS change restarts Headscale (clients reconnect within seconds). The CLI actions need the service running. Nothing is destructive unless stated.
 
 | Action (id) | When to run it | What it changes | Repeat safety / outputs |
 |---|---|---|---|
@@ -133,8 +133,8 @@ Settings changes restart the affected daemons; clients reconnect within seconds.
 | Edit access policy (`edit-policy`) | To change who can reach what | `policy.hujson` | Checked by `headscale policy check` first; restarts Headscale |
 | DNS settings (`dns-settings`) | Change the MagicDNS domain or force resolvers | `store.json` → `config.yaml` | Forcing resolvers sends every device's DNS to them |
 | Device key expiry (`node-expiry`) | To require periodic re-login | `store.json` → `config.yaml` | Headless devices drop off when their key expires; tagged devices are exempt |
-| Certificate mode (`certificate-mode`) | Switch between StartOS certificate and wildcard | `store.json`; `provider.env` | Up to three credential name/value pairs, values masked and never shown back; blank keeps the current ones. Switching re-binds `control` |
-| Certificate status (`certificate-status`) | Wildcard mode: check expiry, get the CAA record | Nothing | Read-only |
+| Certificate mode (`certificate-mode`) | Switch between StartOS certificate and wildcard | `store.json`; `provider.env` | Up to three credential name/value pairs, values masked and never shown back; blank keeps the current ones. Switching back to the StartOS certificate erases the stored credentials. Switching re-binds `control` |
+| Certificate status (`certificate-status`) | Wildcard mode: check expiry, get the CAA record | Nothing | Read-only. The CAA record names the production account, and is offered only once production is selected |
 | Enable / Disable admin UI (`toggle-admin-ui`) | Turn Headplane on or off | `store.json` | Re-binds `admin-ui` |
 | Show / Rotate admin UI password | First login; after sharing it | The StartOS gate credential | Rotating invalidates the old password at once |
 | Create admin UI login key (`create-ui-login-key`) | To sign in to Headplane | A Headscale API key (30 days) | **Shown once, masked**. Admin-equivalent |
@@ -182,7 +182,7 @@ The `main` volume is copied wholesale (`ofVolumes`). StartOS stops the service f
 8. **Wildcard mode, other addresses:** the certificate is valid for the public name only, so LAN and `.local` addresses of `control` show a certificate warning (Tailscale clients don't use them).
 9. **Wildcard mode, admin UI:** Headplane reaches Headscale through the public name, which needs NAT loopback or StartTunnel.
 10. **What the wildcard certificate doesn't hide:** it keeps the hostname out of CT logs only. The name stays visible in DNS, in TLS SNI on the wire and in passive-DNS datasets.
-11. **Admin UI sessions:** they need HTTPS. Over a plain-HTTP address, such as a Tor `.onion`, the login session is not kept.
+11. **Admin UI over HTTP:** use the HTTPS addresses. Over a plain-HTTP address, such as a Tor `.onion`, the login session is not kept, and the StartOS gate password travels unencrypted.
 
 ---
 
