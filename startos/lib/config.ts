@@ -124,11 +124,8 @@ export function buildHeadplaneConfig(s: {
       public_url: s.serverUrl,
       config_path: PATHS.config,
     },
-    integration: {
-      agent: { enabled: false },
-      docker: { enabled: false },
-      kubernetes: { enabled: false },
-      proc: { enabled: false },
-    },
+    // No `integration` section: absent means none enabled. Listing disabled
+    // blocks is not equivalent: Headplane 0.8.2 then requires their fields
+    // (e.g. kubernetes.pod_name) and refuses to start (Phase 4 Docker test).
   }
 }

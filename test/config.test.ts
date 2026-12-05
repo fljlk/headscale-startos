@@ -82,9 +82,9 @@ test('Headplane talks to Headscale on loopback, or via the public URL in wildcar
     any
   >
   assert.equal(b.headscale.url, 'https://hs.example.com')
-  for (const k of ['agent', 'docker', 'kubernetes', 'proc']) {
-    assert.equal(a.integration[k].enabled, false, k)
-  }
+  // Absent = no integrations; a disabled kubernetes block without pod_name
+  // makes Headplane 0.8.2 refuse to start.
+  assert.ok(!('integration' in a))
   assert.equal(a.server.cookie_secure, true)
 })
 
