@@ -172,6 +172,7 @@ export default {
     187: 'desconectado',
     188: 'conectado',
     189: 'Introduzca una dirección de correo electrónico válida o deje el campo vacío.',
+    190: 'Cambie primero a Let’s Encrypt producción.',
   },
   de_DE: {
     4: '${count} Schlüssel abgelaufen.',
@@ -344,6 +345,7 @@ export default {
     187: 'offline',
     188: 'online',
     189: 'Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer.',
+    190: 'Wechseln Sie zuerst zu Let’s Encrypt Produktion.',
   },
   pl_PL: {
     4: 'Wygasłe klucze: ${count}.',
@@ -516,6 +518,7 @@ export default {
     187: 'offline',
     188: 'online',
     189: 'Wpisz prawidłowy adres e-mail albo pozostaw pole puste.',
+    190: 'Najpierw przełącz na Let’s Encrypt produkcyjny.',
   },
   fr_FR: {
     4: '${count} clé(s) expirée(s).',
@@ -688,5 +691,6 @@ export default {
     187: 'hors ligne',
     188: 'en ligne',
     189: 'Saisissez une adresse e-mail valide, ou laissez le champ vide.',
+    190: 'Passez d’abord à Let’s Encrypt production.',
   },
 } satisfies Record<string, LangDict>

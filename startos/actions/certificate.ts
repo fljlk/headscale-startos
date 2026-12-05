@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import { providerEnv, wildcardCert } from '../fileModels/files'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { isEmail } from '../lib/lego'
+import { ACME_DIRECTORIES, isEmail } from '../lib/lego'
 import {
   isProviderCode,
   parseProviderEnv,
@@ -10,7 +10,7 @@ import {
 } from '../lib/providerEnv'
 import { wildcardZoneOf } from '../lib/validate'
 import { sdk } from '../sdk'
-import { mainVolumeMount, PATHS } from '../utils'
+import { PATHS } from '../utils'
 import { group, result, single } from './results'
 
 const credPair = (n: number) => ({
@@ -96,6 +96,8 @@ export const certificateMode = sdk.Action.withInput(
   async ({ effects, input }) => {
     const raw = input as Record<string, string | null | undefined>
     if (input.mode === 'startos') {
+      // Don't keep DNS credentials (on disk and in backups) once they are unused.
+      await providerEnv.write(effects, '')
       await storeJson.merge(effects, { certMode: 'startos' })
       return null
     }
@@ -155,17 +157,31 @@ export const certificateStatus = sdk.Action.withoutInput(
     const zone = store?.primaryUrl
       ? wildcardZoneOf(new URL(store.primaryUrl).hostname)
       : null
+    // The account of the CA currently configured. Staging and production
+    // accounts live side by side, and a CAA record naming the staging account
+    // would block production renewals.
+    const ca = store?.acme.ca ?? 'staging'
+    const caHost = new URL(ACME_DIRECTORIES[ca]).host
     const accountUrl = await sdk.SubContainer.withTemp(
       effects,
       { imageId: 'lego' },
-      mainVolumeMount(),
+      sdk.Mounts.of().mountVolume({
+        volumeId: 'main',
+        subpath: 'acme',
+        mountpoint: PATHS.acme,
+        readonly: true,
+      }),
       'lego-status',
       async (sub) => {
         const res = await sub.exec(
           [
             'sh',
             '-c',
-            `cat ${PATHS.legoPath}/accounts/*/*/account.json 2>/dev/null | head -c 65536`,
+            // Paths come in as positional parameters, not spliced into the script.
+            'find "$1" -path "*/$2/*" -name account.json -exec cat {} + 2>/dev/null | head -c 65536',
+            'lego-status',
+            `${PATHS.legoPath}/accounts`,
+            caHost,
           ],
           { timeout: 10_000 },
         )
@@ -175,9 +191,11 @@ export const certificateStatus = sdk.Action.withoutInput(
     )
     const expiry = pem ? new X509Certificate(pem).validTo : i18n('None')
     const caa =
-      accountUrl && zone
-        ? `${zone}. CAA 0 issuewild "letsencrypt.org; accounturi=${accountUrl}; validationmethods=dns-01"`
-        : i18n('Available after the first certificate is issued.')
+      ca !== 'production'
+        ? i18n('Switch to Let’s Encrypt production first.')
+        : accountUrl && zone
+          ? `${zone}. CAA 0 issuewild "letsencrypt.org; accounturi=${accountUrl}; validationmethods=dns-01"`
+          : i18n('Available after the first certificate is issued.')
     return result(
       i18n('Certificate Status'),
       i18n(
@@ -191,7 +209,7 @@ export const certificateStatus = sdk.Action.withoutInput(
           copyable: true,
         }),
         single(i18n('Suggested CAA Record'), caa, {
-          copyable: !!(accountUrl && zone),
+          copyable: ca === 'production' && !!(accountUrl && zone),
         }),
       ]),
     )
