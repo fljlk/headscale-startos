@@ -42,13 +42,13 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 | 12 | Policy safety net | **Edit access policy** with invalid HuJSON is rejected with Headscale's message; live policy kept, no restart, connectivity intact |
 | 13 | Certificate status | Works in StartOS-certificate mode; withholds a CAA record outside production |
 | 14 | Duplicate user | **Create user** with an existing name fails with a clear error |
+| 15 | Uninstall and reinstall | `package uninstall` (data deleted, no `--soft`) removes the package, its addresses and its data. Reinstalling build `7d0bcb7` (SHA-256 `2ce40406…dc53af`, includes F15) gives a clean state: stopped, critical **Set primary URL** task raised, no addresses |
 
 **Found and fixed during Stage 1:**
 - F15: **DNS settings** accepted a base domain that clashes with the primary URL, which would stop Headscale at its next start. It is now rejected up front (`fix: refuse a MagicDNS base domain…`).
 
 **Not tested in Stage 1:**
 - **Backup and restore:** the only target on the server is a data disk, and `backup create` backs up every package. This needs a dedicated target and the user's decision.
-- **Uninstall and reinstall:** to be done when replacing the placeholder address before Stage 2.
 - **Wildcard mode, Let's Encrypt and public reachability:** that's Stage 2.
 
 **Incident note:**
@@ -56,6 +56,18 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 - **What was done:** the dump file was deleted, and the password was rotated in check 9. The old value no longer works (check 11).
 - **How it's prevented:** later status queries extract status fields only.
 
-## Stage 2: public, wildcard certificate (pending)
+## Stage 2: public, wildcard certificate (in preparation)
+
+**Prepared (2026-12-05):**
+- Headscale reinstalled clean.
+- Operator runbook written; it is private, because it names the operator domain.
+- The challenge zone is hosted at deSEC, with a token restricted by policy to writing TXT records at `_acme-challenge` of that zone only, IP-locked to the operator's static address, and set to expire if unused for 120 days. The operator creates it and enters it directly in StartOS; it never passes through the assistant.
+- CAA `issuewild` pinning is planned after the first production certificate.
+
+**Waiting on the operator:**
+- the challenge zone and scoped token;
+- the Vercel CNAME and A records;
+- the router forward of TCP 443;
+- the label.
 
 ## Stage 3: the server's Tailscale service switches to Headscale (pending)
