@@ -61,13 +61,15 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 **Prepared (2026-12-05):**
 - Headscale reinstalled clean.
 - Operator runbook written; it is private, because it names the operator domain.
-- The challenge zone is hosted at deSEC, with a token restricted by policy to writing TXT records at `_acme-challenge` of that zone only, IP-locked to the operator's static address, and set to expire if unused for 120 days. The operator creates it and enters it directly in StartOS; it never passes through the assistant.
 - CAA `issuewild` pinning is planned after the first production certificate.
 
+**DNS ready (2026-12-06):**
+- **Challenge zone:** a subdomain of the operator domain, delegated to deSEC with NS records. New `dedyn.io` registrations were suspended at deSEC, and the main domain, added at deSEC by mistake, had taken the account's only domain slot (`domain_limit_exceeded`); the guide now covers both cases.
+- **Token:** restricted by policy to writing TXT records at `_acme-challenge` of the challenge zone only, IP-locked to the operator's static address, and set to expire if unused for 120 days. The operator created it; it never passed through the assistant.
+- **Records at the operator's DNS host:** the `_acme-challenge` CNAME into the challenge zone, and the A record for `<label>.<operator-domain>`. The delegation, CNAME and A record were verified from 1.1.1.1 and 8.8.8.8; deSEC answers authoritatively for the challenge zone.
+- **lego:** v5.6.0 follows CNAMEs by default, and its deSEC provider resolves the zone that owns the CNAME target, which matches the token's policy (source check).
+
 **Waiting on the operator:**
-- the challenge zone and scoped token;
-- the Vercel CNAME and A records;
-- the router forward of TCP 443;
-- the label.
+- the router forward of TCP 443.
 
 ## Stage 3: the server's Tailscale service switches to Headscale (pending)
