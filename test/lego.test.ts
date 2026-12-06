@@ -2,9 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ACME_DIRECTORIES,
+  certIsStale,
   isEmail,
   legoRunArgs,
   renewLoop,
+  withCertReset,
 } from '../startos/lib/lego.ts'
 
 const acme = { provider: 'desec', email: null, ca: 'staging' as const }
@@ -67,6 +69,59 @@ test('renewal loop never splices arguments into the shell string', () => {
   assert.ok(!cmd[2].includes(evil), 'script must not contain argument text')
   assert.match(cmd[2], /"\$@"/)
   assert.ok(cmd.slice(4).includes(evil), 'argument passed positionally')
+})
+
+test('a certificate from another CA or domain is stale (F17)', () => {
+  const meta = (certUrl: string, domains: string[]) =>
+    JSON.stringify({ id: 'wildcard', domains, certUrl })
+  const staging = 'https://acme-staging-v02.api.letsencrypt.org/acme/cert/ab'
+  const prod = 'https://acme-v02.api.letsencrypt.org/acme/cert/cd'
+  // Nothing issued yet: lego obtains one, no reset.
+  assert.equal(
+    certIsStale(null, ACME_DIRECTORIES.production, 'example.com'),
+    false,
+  )
+  // Same CA and zone: keep.
+  assert.equal(
+    certIsStale(
+      meta(prod, ['*.example.com']),
+      ACME_DIRECTORIES.production,
+      'example.com',
+    ),
+    false,
+  )
+  // Staging certificate after switching to production: replace.
+  assert.equal(
+    certIsStale(
+      meta(staging, ['*.example.com']),
+      ACME_DIRECTORIES.production,
+      'example.com',
+    ),
+    true,
+  )
+  // Another zone: replace.
+  assert.equal(
+    certIsStale(
+      meta(prod, ['*.example.org']),
+      ACME_DIRECTORIES.production,
+      'example.com',
+    ),
+    true,
+  )
+  // Unreadable metadata: replace.
+  assert.equal(
+    certIsStale('{not json', ACME_DIRECTORIES.production, 'example.com'),
+    true,
+  )
+})
+
+test('certificate reset never splices the path into the shell string', () => {
+  const evil = '/data/acme/lego"; touch /tmp/pwned; echo "'
+  const cmd = withCertReset(['/lego', 'run'], evil)
+  assert.equal(cmd[0], 'sh')
+  assert.ok(!cmd[2].includes(evil))
+  assert.match(cmd[2], /exec "\$@"$/)
+  assert.deepEqual(cmd.slice(3), ['lego-reset', evil, '/lego', 'run'])
 })
 
 test('email check', () => {

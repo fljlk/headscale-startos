@@ -11,7 +11,13 @@ import {
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { buildHeadplaneConfig, buildHeadscaleConfig } from './lib/config'
-import { legoRunArgs, renewLoop } from './lib/lego'
+import {
+  ACME_DIRECTORIES,
+  certIsStale,
+  legoRunArgs,
+  renewLoop,
+  withCertReset,
+} from './lib/lego'
 import {
   canonicalServerUrl,
   validateServerUrl,
@@ -193,11 +199,22 @@ export const main = sdk.setupMain(async ({ effects }) =>
         email: acme.email,
         ca: acme.ca,
       }
+      // After a CA or domain change, the current certificate is replaced
+      // rather than kept until it is due (F17).
+      const issueArgs = legoRunArgs(
+        runArgs,
+        zone,
+        { randomSleep: false },
+        PATHS,
+      )
+      const stale = certIsStale(certRev, ACME_DIRECTORIES[acme.ca], zone)
       d = d
         .addOneshot('acme-issue' as never, {
           subcontainer: acmeSub,
           exec: {
-            command: legoRunArgs(runArgs, zone, { randomSleep: false }, PATHS),
+            command: stale
+              ? withCertReset(issueArgs, PATHS.legoPath)
+              : issueArgs,
             user: RUN_UID,
           },
           requires: ['prepare'],
@@ -223,6 +240,28 @@ export const main = sdk.setupMain(async ({ effects }) =>
                 return {
                   result: 'failure',
                   message: i18n('No wildcard certificate yet. Check the logs.'),
+                }
+              }
+              // Read at check time, like the address check above.
+              const [meta, now] = await Promise.all([
+                wildcardCertMeta.read().once(),
+                storeJson
+                  .read((s) => ({ ca: s.acme.ca, url: s.primaryUrl }))
+                  .once(),
+              ])
+              const nowZone = now?.url
+                ? wildcardZoneOf(new URL(now.url).hostname)
+                : null
+              if (
+                now &&
+                nowZone &&
+                certIsStale(meta ?? null, ACME_DIRECTORIES[now.ca], nowZone)
+              ) {
+                return {
+                  result: 'failure',
+                  message: i18n(
+                    'The certificate is from another certificate authority or domain. Restart Headscale to replace it.',
+                  ),
                 }
               }
               const days = Math.floor(

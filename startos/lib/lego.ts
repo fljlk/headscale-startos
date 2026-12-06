@@ -64,6 +64,54 @@ export function legoRunArgs(
 }
 
 /**
+ * True when lego's metadata for the current certificate (wildcard.json) shows
+ * it was not issued for exactly `*.<zone>` by the given CA directory. `lego
+ * run` only renews when the certificate is due, so after a switch from staging
+ * to production, or to another domain, it would keep the old one (F17).
+ * No metadata means nothing was issued yet: not stale, lego obtains one.
+ */
+export function certIsStale(
+  metaJson: string | null,
+  directoryUrl: string,
+  zone: string,
+): boolean {
+  if (!metaJson) return false
+  try {
+    const meta = JSON.parse(metaJson) as {
+      domains?: unknown
+      certUrl?: unknown
+    }
+    const domains = Array.isArray(meta.domains) ? meta.domains : []
+    const sameDomain = domains.length === 1 && domains[0] === `*.${zone}`
+    const sameCa =
+      typeof meta.certUrl === 'string' &&
+      new URL(meta.certUrl).origin === new URL(directoryUrl).origin
+    return !(sameDomain && sameCa)
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Prefix a lego command with the removal of the current certificate files, so
+ * lego obtains a new certificate. The path goes in as a positional parameter,
+ * never into the shell string.
+ */
+export function withCertReset(
+  args: [string, ...string[]],
+  legoPath: string,
+): [string, ...string[]] {
+  return [
+    'sh',
+    '-c',
+    'rm -f "$1/certificates/wildcard.crt" "$1/certificates/wildcard.issuer.crt" "$1/certificates/wildcard.key" "$1/certificates/wildcard.json"; shift; exec "$@"',
+    'lego-reset',
+    legoPath,
+    ...args,
+  ]
+}
+
+/**
  * Renewal loop. The lego arguments are passed as positional parameters
  * (`"$@"`), never spliced into the shell string, so no stored value can be
  * interpreted by the shell.

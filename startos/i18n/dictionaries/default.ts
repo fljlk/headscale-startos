@@ -175,6 +175,7 @@ const dict = {
   'Enter a valid email address, or leave it empty.': 189,
   'Switch to Let’s Encrypt production first.': 190,
   'The base domain must not equal the primary URL host or be a parent of it.': 191,
+  'The certificate is from another certificate authority or domain. Restart Headscale to replace it.': 192,
 } as const
 
 /**

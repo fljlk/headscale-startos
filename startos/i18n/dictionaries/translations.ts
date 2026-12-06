@@ -174,6 +174,7 @@ export default {
     189: 'Introduzca una dirección de correo electrónico válida o deje el campo vacío.',
     190: 'Cambie primero a Let’s Encrypt producción.',
     191: 'El dominio base no debe ser igual al host de la URL principal ni un dominio padre de este.',
+    192: 'El certificado es de otra autoridad de certificación u otro dominio. Reinicie Headscale para reemplazarlo.',
   },
   de_DE: {
     4: '${count} Schlüssel abgelaufen.',
@@ -348,6 +349,7 @@ export default {
     189: 'Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer.',
     190: 'Wechseln Sie zuerst zu Let’s Encrypt Produktion.',
     191: 'Die Basisdomain darf weder dem Host der primären URL entsprechen noch dessen übergeordnete Domain sein.',
+    192: 'Das Zertifikat stammt von einer anderen Zertifizierungsstelle oder Domain. Starten Sie Headscale neu, um es zu ersetzen.',
   },
   pl_PL: {
     4: 'Wygasłe klucze: ${count}.',
@@ -522,6 +524,7 @@ export default {
     189: 'Wpisz prawidłowy adres e-mail albo pozostaw pole puste.',
     190: 'Najpierw przełącz na Let’s Encrypt produkcyjny.',
     191: 'Domena bazowa nie może być równa hostowi głównego adresu URL ani być jego domeną nadrzędną.',
+    192: 'Certyfikat pochodzi od innego urzędu certyfikacji lub dla innej domeny. Uruchom ponownie Headscale, aby go zastąpić.',
   },
   fr_FR: {
     4: '${count} clé(s) expirée(s).',
@@ -696,5 +699,6 @@ export default {
     189: 'Saisissez une adresse e-mail valide, ou laissez le champ vide.',
     190: 'Passez d’abord à Let’s Encrypt production.',
     191: 'Le domaine de base ne doit ni être égal à l’hôte de l’URL principale, ni en être un domaine parent.',
+    192: 'Le certificat provient d’une autre autorité de certification ou d’un autre domaine. Redémarrez Headscale pour le remplacer.',
   },
 } satisfies Record<string, LangDict>
