@@ -1,17 +1,50 @@
-# Wildcard certificate with a locked-down DNS token
+# Certificates: choosing a mode, and the locked-down wildcard setup
 
-This guide sets up the package's **Wildcard (DNS-01)** certificate mode, so your Headscale hostname never appears in public Certificate Transparency (CT) logs. The only secret stored on your server is a DNS token that can do almost nothing if stolen.
+Headscale's public address needs a TLS certificate that Tailscale apps trust. The package offers three ways to get one, from simplest to most private.
 
-It uses [deSEC](https://desec.io), a free, non-profit DNS host, for a small throwaway "challenge zone". Your own domain stays wherever it is now. Any DNS host that supports CNAME (and ideally CAA) records works.
+| | Setup | Secret stored on the server | Hostname in public CT logs |
+|---|---|---|---|
+| **1. StartOS certificate** (default) | Nothing: StartOS gets a certificate for your public domain | None | **Yes** |
+| **2. Wildcard, your DNS host's token** | One API token from your DNS host | A token that can usually edit your **whole domain** | No: only `*.example.com` |
+| **3. Wildcard, locked-down token** (this guide) | A small delegated "challenge zone" and a restricted token (about 30 minutes) | A token that can write **one TXT record**, from **one IP** | No: only `*.example.com` |
 
-> **Do you need this?** The default **StartOS certificate** mode needs no DNS token at all. Use it unless you want your server's hostname kept out of CT logs. Even with a wildcard certificate, the name remains visible in DNS lookups and in TLS traffic on the network.
+**What "CT logs" means.** Every publicly trusted certificate is published in Certificate Transparency logs. Scanners watch them, so a new hostname gets probed within minutes. With a wildcard certificate, the logs show only `*.example.com`. Your exact hostname stays out of them, although it is still visible in DNS lookups and in TLS traffic on the network.
 
-## How it works
+**Which to pick:**
+- **Mode 1** suits most people. Headscale refuses devices without a valid key, so a known hostname is a privacy cost, not an open door. Pick a label you'll keep, since devices pin it.
+- **Mode 2** hides the hostname with little effort, but a stolen token could rewrite your domain's records: website, email, everything.
+- **Mode 3** hides the hostname, and a stolen token can do almost nothing.
+
+## Mode 1: StartOS certificate
+
+Follow the package instructions:
+1. Add a public domain to the **Control server** interface and point it at your server.
+2. Forward TCP 443 to your server, or use StartTunnel.
+3. Run **Set primary URL**.
+
+Leave **Certificate mode** on **StartOS certificate**.
+
+## Mode 2: wildcard with your DNS host's own token
+
+The package uses [lego](https://go-acme.github.io/lego/dns/), which supports most DNS hosts.
+
+1. **Find your DNS host** on lego's list. Note its **provider code** and the **credential variable names** it expects.
+2. **Create an API token** at your DNS host with the least access it allows.
+   - For example, at Cloudflare: a token with *Zone / Zone / Read* and *Zone / DNS / Edit*, limited to your one zone. lego reads it as `CF_DNS_API_TOKEN`.
+   - Avoid account-wide keys, and tokens that can also manage websites or deployments, if your host offers anything narrower.
+3. **Follow steps 5 to 7 below.** Skip the deSEC parts, and use your provider code and credential names instead of `desec` and `DESEC_TOKEN`. The CAA pinning in step 7 also works in this mode.
+
+## Mode 3: wildcard with a locked-down token
+
+This setup uses [deSEC](https://desec.io), a free, non-profit DNS host, for a small "challenge zone" that holds nothing but the certificate challenge record. Your own domain stays wherever it is now.
+
+### How it works
 
 ```
-Let's Encrypt asks for proof at   _acme-challenge.example.com   (TXT)
-Your DNS host has a permanent     _acme-challenge.example.com   CNAME → _acme-challenge.yourzone.dedyn.io
-Headscale (lego) writes the TXT   _acme-challenge.yourzone.dedyn.io   using a deSEC token that can
+Let's Encrypt asks for proof at   _acme-challenge.example.com             (TXT)
+Your DNS host has a permanent     _acme-challenge.example.com             CNAME → _acme-challenge.acme-x7.example.com
+The challenge zone, at deSEC:     acme-x7.example.com                     (handed to deSEC with NS records)
+Headscale (lego) writes the TXT   _acme-challenge.acme-x7.example.com     using a deSEC token that can
                                   write ONLY that one TXT record, ONLY from your IP
 Let's Encrypt issues              *.example.com   (CT logs show only the wildcard)
 ```
@@ -24,25 +57,43 @@ Throughout this guide, replace:
 |---|---|
 | `example.com` | your domain |
 | `hs.example.com` | your Headscale name: pick a label that isn't "headscale" or easy to guess |
-| `yourzone.dedyn.io` | your deSEC challenge zone: pick a name unrelated to your domain |
+| `acme-x7.example.com` | your challenge zone (see step 1): pick a label that says nothing about Headscale |
 | `203.0.113.10` | your home (or StartTunnel) public IPv4 |
 
-## Before you start
+### Before you start
 
-- **Your domain:** one whose DNS lets you add CNAME, A and (ideally) CAA records.
+- **Your domain:** its DNS host must let you add A, CNAME and NS records, and ideally CAA records. Most do; for example, Vercel lists NS records for "delegating a subdomain to other nameservers".
 - **Public reachability on port 443:** either a router forward of TCP 443 to your StartOS server, or a StartTunnel gateway.
 - **Static IP:** if your public IP changes, skip the IP lock in step 2 and keep your A record updated.
 
-## Step 1: create the challenge zone at deSEC
+### Step 1: create the challenge zone at deSEC
 
-1. **Account:** sign up at <https://desec.io> (free) and confirm your email. Set up two-factor authentication **after** step 2, since deSEC limits what login tokens can do until 2FA is completed.
-2. **Zone:** create the challenge zone. Either use deSEC's website ("create a new domain" under `dedyn.io`; one is allowed per account), or let the commands below create it. It holds nothing but the challenge record.
+1. **Account:** sign up at <https://desec.io> (free) and confirm your email. Set up two-factor authentication **after** step 2: until 2FA login is completed, deSEC's login tokens can't manage domains or tokens.
+2. **Don't add your main domain at deSEC** unless you're moving its DNS there. A new account has room for **one** domain, and the limit grows only for domains delegated to deSEC with DNSSEC. If you already added it, delete it; otherwise the next step fails with `domain_limit_exceeded`. Deleting it at deSEC changes nothing for your live DNS.
+3. **Choose the challenge zone.** Pick one of these:
+   - **A subdomain of your own domain** (recommended, free), such as `acme-x7.example.com`. In deSEC's web interface, open **Domains**, click **+**, and enter the full name. Then, at your domain's DNS host, delegate it to deSEC with two NS records:
 
-## Step 2: create the locked-down token
+     | Name | Type | Value |
+     |---|---|---|
+     | `acme-x7` | NS | `ns1.desec.io` |
+     | `acme-x7` | NS | `ns2.desec.org` |
+
+     Use the nameservers deSEC shows on the domain's page if they differ. If your DNS host can't publish DS records, the delegation isn't DNSSEC-signed. That's fine for this purpose.
+   - **A free `dedyn.io` name**, such as `k7q2xw9m.dedyn.io`, created the same way (one per account). deSEC sometimes suspends new `dedyn.io` registrations, which was the case in December 2026. A `dedyn.io` zone needs no NS records.
+   - **A separate cheap domain**, delegated entirely to deSEC with DNSSEC.
+4. **Check the delegation** (subdomain or separate domain). It may take a few minutes:
+
+   ```powershell
+   Resolve-DnsName acme-x7.example.com -Type NS -Server 1.1.1.1 | Select-Object NameHost
+   ```
+
+   You should see the two deSEC nameservers. On Linux or macOS: `dig +short NS acme-x7.example.com @1.1.1.1`.
+
+### Step 2: create the locked-down token
 
 These commands log in, create a token restricted to one TXT record, and log out again, which deletes the temporary login token. Nothing is written to disk. The token is shown **once**: keep it for step 5.
 
-### Windows (PowerShell)
+#### Windows (PowerShell)
 
 Log in:
 
@@ -58,14 +109,8 @@ $h = @{ Authorization = "Token $($login.token)" }
 Set your values:
 
 ```powershell
-$zone = "yourzone.dedyn.io"
+$zone = "acme-x7.example.com"
 $ip = "203.0.113.10"
-```
-
-Create the zone, only if you didn't create it on the website:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri "https://desec.io/api/v1/domains/" -Headers $h -ContentType "application/json" -Body (@{ name = $zone } | ConvertTo-Json)
 ```
 
 Create the token: IP-locked, and it expires if unused for 120 days. Drop `allowed_subnets` if your IP isn't static.
@@ -80,7 +125,7 @@ Policy 1, the default: deny all writes.
 Invoke-RestMethod -Method Post -Uri "https://desec.io/api/v1/auth/tokens/$($t.id)/policies/rrsets/" -Headers $h -ContentType "application/json" -Body '{"domain":null,"subname":null,"type":null}'
 ```
 
-Policy 2, the only allowed write: TXT at `_acme-challenge` in your zone.
+Policy 2, the only allowed write: TXT at `_acme-challenge` in your challenge zone.
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri "https://desec.io/api/v1/auth/tokens/$($t.id)/policies/rrsets/" -Headers $h -ContentType "application/json" -Body (@{ domain = $zone; subname = "_acme-challenge"; type = "TXT"; perm_write = $true } | ConvertTo-Json)
@@ -104,7 +149,7 @@ Log out (this deletes the login token):
 Invoke-RestMethod -Method Post -Uri "https://desec.io/api/v1/auth/logout/" -Headers $h
 ```
 
-### Linux or macOS (bash, with `curl` and `jq`)
+#### Linux or macOS (bash, with `curl` and `jq`)
 
 Log in:
 
@@ -117,19 +162,13 @@ unset PW
 Set your values:
 
 ```sh
-ZONE=yourzone.dedyn.io; IP=203.0.113.10
+ZONE=acme-x7.example.com; IP=203.0.113.10
 ```
 
 Define a helper that calls the API with the login token:
 
 ```sh
 api() { curl -sS -H "Authorization: Token $LOGIN" -H 'Content-Type: application/json' "$@"; }
-```
-
-Create the zone, only if you didn't create it on the website:
-
-```sh
-api -X POST https://desec.io/api/v1/domains/ --data "{\"name\":\"$ZONE\"}"
 ```
 
 Create the token (drop `allowed_subnets` if your IP isn't static):
@@ -153,7 +192,13 @@ echo "$T" | jq -r .token
 api -X POST https://desec.io/api/v1/auth/logout/
 ```
 
-## Step 3 (optional): check the lock
+#### Where to keep the token
+
+- **Password manager:** if you want a copy, keep it there.
+- **No copy at all:** this is fine too. StartOS stores the token once you enter it in step 5, and if it's lost you simply create a new one.
+- **Never** in a plain text file, a note, a chat or a screenshot.
+
+### Step 3 (optional): check the lock
 
 With the new token, check that writing the challenge record works and that anything else is refused. Run this from the IP you locked it to. PowerShell, in the same window:
 
@@ -174,24 +219,31 @@ Refused: any other record (expect 403).
 try { Invoke-RestMethod -Method Post -Uri "https://desec.io/api/v1/domains/$zone/rrsets/" -Headers $s -ContentType "application/json" -Body (@{ subname = "www"; type = "A"; ttl = 3600; records = @("192.0.2.1") } | ConvertTo-Json); "UNEXPECTED: write allowed" } catch { "Refused as expected: $($_.Exception.Response.StatusCode)" }
 ```
 
-## Step 4: records at your domain's DNS host
+When you're done, clear the variables and close the window:
 
-Add these two records:
+```powershell
+Remove-Variable t, s, h, login, pw, email -ErrorAction SilentlyContinue; Clear-History
+```
+
+### Step 4: records at your domain's DNS host
+
+Add these two records, next to the NS records from step 1 if you used a subdomain:
 
 | Name | Type | Value |
 |---|---|---|
-| `_acme-challenge.example.com` | CNAME | `_acme-challenge.yourzone.dedyn.io` |
+| `_acme-challenge.example.com` | CNAME | `_acme-challenge.acme-x7.example.com` |
 | `hs.example.com` | A | `203.0.113.10` |
 
-Don't add the CAA record yet; it comes in step 7. Check the CNAME once it's live:
+Don't add the CAA record yet; it comes in step 7. Check both records once they're live:
 
 ```powershell
-Resolve-DnsName _acme-challenge.example.com -Type CNAME
+Resolve-DnsName _acme-challenge.example.com -Type CNAME -Server 1.1.1.1 | Select-Object NameHost
+Resolve-DnsName hs.example.com -Type A -Server 1.1.1.1 | Select-Object IPAddress
 ```
 
-On Linux or macOS: `dig +short CNAME _acme-challenge.example.com`.
+On Linux or macOS: `dig +short CNAME _acme-challenge.example.com @1.1.1.1` and `dig +short A hs.example.com @1.1.1.1`.
 
-## Step 5: configure the package in StartOS
+### Step 5: configure the package in StartOS
 
 1. **Certificate mode.** In **Headscale → Actions → Certificate mode**, set:
    - Mode: **Wildcard (DNS-01)**
@@ -203,13 +255,13 @@ On Linux or macOS: `dig +short CNAME _acme-challenge.example.com`.
 3. **Primary URL.** Run **Set primary URL** and choose `https://hs.example.com`.
 4. **Start and check.** Start Headscale and watch the **Certificate** health check. The first issuance takes a few minutes; the logs show lego's progress.
 
-## Step 6: make it reachable
+### Step 6: make it reachable
 
 Forward TCP 443 on your router to your server's LAN address (or rely on StartTunnel). StartOS answers only names it serves; connections for any other name are refused.
 
 Test from outside your network, for example a phone on mobile data. A staging certificate is not trusted by browsers or apps, which is expected; you'll switch to production next.
 
-## Step 7: switch to production and pin the CA
+### Step 7: switch to production and pin the CA
 
 1. **Production.** Run **Certificate mode** again and change the CA to **Let's Encrypt production**. Leave the credential fields empty to keep the stored token. Wait for the **Certificate** check to turn green.
 2. **CAA line.** Run **Certificate status** and copy the suggested CAA record. It names your production ACME account.
@@ -219,10 +271,12 @@ Test from outside your network, for example a phone on mobile data. A staging ce
    example.com.  CAA  0 issuewild "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/…; validationmethods=dns-01"
    ```
 
-   `issuewild` restricts **wildcard** certificates only. Normal certificates for your other sites, such as a website hosted elsewhere, are unaffected. Not every DNS host or plan allows CAA records; check yours.
+   - `issuewild` restricts **wildcard** certificates only. Normal certificates for your other sites, such as a website hosted elsewhere, are unaffected.
+   - Not every DNS host or plan allows CAA records; check yours.
+   - To check it: `dig +short CAA example.com @1.1.1.1` on Linux or macOS, or an online DNS lookup tool. PowerShell's `Resolve-DnsName` can't query CAA records.
 4. **Log in a device.** Create a user and an auth key with the package's actions, then log a device in with your server address as the login server.
 
-## Maintenance
+### Maintenance
 
 - **Renewal is automatic:** lego checks twice a day and renews when due; Headscale restarts briefly to load the new certificate. Each renewal uses the token, so it never hits the 120-day "unused" expiry.
 - **Replace the token:** create a new one (step 2) and enter it in **Certificate mode**; then delete the old one:
@@ -230,12 +284,15 @@ Test from outside your network, for example a phone on mobile data. A staging ce
   - or log in again and run `DELETE https://desec.io/api/v1/auth/tokens/<id>/`.
 - **Leaving wildcard mode:** switching back to the StartOS certificate erases the stored token from the server. Delete it at deSEC too.
 
-## Troubleshooting
+### Troubleshooting
 
-| Symptom (Headscale logs / Certificate check) | Likely cause |
+| Symptom | Likely cause |
 |---|---|
-| lego times out waiting for propagation | The CNAME is missing or wrong, or propagation needs longer: raise `DESEC_PROPAGATION_TIMEOUT` |
-| 403 from deSEC | The token's IP lock doesn't match your current public IP, or the policy names a different zone |
-| 429 from deSEC | Rate limit (about 100 record changes per hour per zone); wait and retry |
+| `domain_limit_exceeded` when creating the challenge zone | Your deSEC account already holds a domain, often your main domain added by mistake. Delete it at deSEC |
+| "Domain registration under dedyn.io is currently suspended" | Use a subdomain of your own domain instead (step 1) |
+| deSEC shows the challenge zone as "Delegated elsewhere" | The NS records at your DNS host are missing or still propagating. Check with step 1.4 |
+| lego times out waiting for propagation (Headscale logs) | The CNAME or the NS delegation is missing or wrong, or propagation needs longer: raise `DESEC_PROPAGATION_TIMEOUT` |
+| 403 from deSEC (Headscale logs) | The token's IP lock doesn't match your current public IP, or the policy names a different zone |
+| 429 from deSEC (Headscale logs) | Rate limit (about 100 record changes per hour per zone); wait and retry |
 | "Address" check fails in wildcard mode | The primary URL must be exactly one label under your domain, e.g. `hs.example.com`, not `a.b.example.com` |
 | Production renewal refused after adding CAA | The CAA record names another account, such as the staging one; copy it again from **Certificate status** in production |

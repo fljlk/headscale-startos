@@ -21,12 +21,12 @@ Your devices pin the public address you choose in step 2 below. Changing it late
 
 1. **Publish the control server.** On the **Control server** interface, add a public domain, for example `<label>.example.com`. Point that name at your server, and forward TCP port 443 on your router to your server (or use StartTunnel).
 2. **Set the primary URL.** Run the **Set primary URL** task and choose the `https://` address of that domain.
-3. **Optional: wildcard certificate.** Run **Certificate mode** and choose **Wildcard (DNS-01)**.
-   - Enter your DNS provider's lego code (for example `desec` or `cloudflare`) and up to three credentials, such as `DESEC_TOKEN` and its value.
+3. **Optional: wildcard certificate.** By default StartOS provides the certificate, and your server's hostname then appears in public certificate logs. To keep it out, run **Certificate mode** and choose **Wildcard (DNS-01)**.
+   - Enter your DNS provider's lego code (for example `cloudflare` or `desec`) and up to three credentials, such as `CF_DNS_API_TOKEN` and its value.
    - Start with the Let's Encrypt **staging** CA, and switch to production once it works.
 
-   For the most private setup, follow the [wildcard certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md):
-   - Delegate the `_acme-challenge` record to a free deSEC zone with a token limited to that one record.
+   The [certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md) compares the options. Its most private setup:
+   - Hand a small challenge subdomain to deSEC, with a token that can write only that one record.
    - Add the CAA record shown by **Certificate status**.
 4. **Start the service** and wait for the health checks to turn green.
 5. **Create a user** with **Create user**.
