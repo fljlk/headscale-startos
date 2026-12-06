@@ -1,41 +1,53 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
+import { access, copyFile, rm } from 'node:fs/promises'
 import { sdk } from '../sdk'
 
 // StartOS-side package state (README: File Models). Every key has a .catch()
-// default, so `merge(effects, {})` seeds and repairs it. Secrets other than the
-// admin UI gate password (which StartOS itself must know) live in separate
-// 0600 files, never here.
+// default, so `merge(effects, {})` seeds and repairs it. It lives on the
+// `startos` volume, which no container mounts. Secrets other than the admin UI
+// gate password (which StartOS itself must know) live in separate 0600 files.
+const acme = z.looseObject({
+  provider: z.string().nullable().catch(null),
+  email: z.string().nullable().catch(null),
+  ca: z.enum(['staging', 'production']).catch('staging'),
+})
+const dns = z.looseObject({
+  baseDomain: z.string().catch('tailnet.internal'),
+  overrideLocalDns: z.boolean().catch(false),
+  nameservers: z.array(z.string()).catch([]),
+})
+const ui = z.looseObject({
+  enabled: z.boolean().catch(true),
+  password: z.string().nullable().catch(null),
+})
+
 const shape = z.looseObject({
   primaryUrl: z.string().nullable().catch(null),
   certMode: z.enum(['startos', 'wildcard']).catch('startos'),
-  acme: z
-    .object({
-      provider: z.string().nullable().catch(null),
-      email: z.string().nullable().catch(null),
-      ca: z.enum(['staging', 'production']).catch('staging'),
-    })
-    .catch({ provider: null, email: null, ca: 'staging' }),
-  dns: z
-    .object({
-      baseDomain: z.string().catch('tailnet.internal'),
-      overrideLocalDns: z.boolean().catch(false),
-      nameservers: z.array(z.string()).catch([]),
-    })
-    .catch({
-      baseDomain: 'tailnet.internal',
-      overrideLocalDns: false,
-      nameservers: [],
-    }),
+  acme: acme.catch(() => acme.parse({})),
+  dns: dns.catch(() => dns.parse({})),
   nodeExpiry: z.string().catch('0'),
-  ui: z
-    .object({
-      enabled: z.boolean().catch(true),
-      password: z.string().nullable().catch(null),
-    })
-    .catch({ enabled: true, password: null }),
+  ui: ui.catch(() => ui.parse({})),
 })
 
 export const storeJson = FileHelper.json(
-  { base: sdk.volumes.main, subpath: '/store.json' },
+  { base: sdk.volumes.startos, subpath: '/store.json' },
   shape,
 )
+
+/**
+ * Early builds kept store.json on the `main` volume, which containers mount.
+ * Move it to the `startos` volume once; this also covers restoring an old backup.
+ */
+export async function moveLegacyStore(): Promise<void> {
+  const legacy = sdk.volumes.main.subpath('/store.json')
+  const current = sdk.volumes.startos.subpath('/store.json')
+  const exists = (p: string) =>
+    access(p).then(
+      () => true,
+      () => false,
+    )
+  if (!(await exists(legacy))) return
+  if (!(await exists(current))) await copyFile(legacy, current)
+  await rm(legacy, { force: true })
+}

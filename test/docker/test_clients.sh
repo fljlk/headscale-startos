@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 4 / T1 + T2: real Tailscale clients through a StartOS-like proxy.
+# Real Tailscale clients through a StartOS-like proxy.
 #   startos  : HAProxy terminates TLS (http/1.1 ALPN) and pipes raw TCP  (ADR 0001)
 #   wildcard : HAProxy routes by SNI and passes TLS through untouched     (ADR 0002)
 # Headscale runs as UID 65532 with the package's narrow mounts and the config

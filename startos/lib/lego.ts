@@ -1,5 +1,5 @@
 // Pure construction of lego commands (no SDK imports), unit-tested in
-// test/lego.test.ts and reused by the Docker tests in Phase 4.
+// test/lego.test.ts and reused by the Docker tests in test/docker/.
 export const ACME_DIRECTORIES = {
   production: 'https://acme-v02.api.letsencrypt.org/directory',
   staging: 'https://acme-staging-v02.api.letsencrypt.org/directory',
@@ -50,7 +50,7 @@ export function legoRunArgs(
     'ec256',
     '--domains',
     `*.${zone}`,
-    // lego's propagation checks can't work on StartOS (F16, Phase 5 Stage 2):
+    // lego's propagation checks can't work on StartOS (found on a real server):
     // - containers can't query outside nameservers directly (UDP 53 to them
     //   times out), so the authoritative-server check never passes;
     // - the system resolver caches the TXT record for its TTL (an hour at
@@ -67,7 +67,7 @@ export function legoRunArgs(
  * True when lego's metadata for the current certificate (wildcard.json) shows
  * it was not issued for exactly `*.<zone>` by the given CA directory. `lego
  * run` only renews when the certificate is due, so after a switch from staging
- * to production, or to another domain, it would keep the old one (F17).
+ * to production, or to another domain, it would keep the old one.
  * No metadata means nothing was issued yet: not stale, lego obtains one.
  */
 export function certIsStale(

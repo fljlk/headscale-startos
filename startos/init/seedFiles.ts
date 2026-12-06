@@ -1,13 +1,14 @@
 import { utils } from '@start9labs/start-sdk'
 import { newUiPassword } from '../actions/adminUi'
 import { cookieSecret, policyFile } from '../fileModels/files'
-import { storeJson } from '../fileModels/store.json'
+import { moveLegacyStore, storeJson } from '../fileModels/store.json'
 import { DEFAULT_POLICY } from '../lib/policy'
 import { sdk } from '../sdk'
 
 // Seed and repair package state on every init. Nothing here overwrites a value
 // the user owns: the policy and secrets are only created when missing.
 export const seedFiles = sdk.setupOnInit(async (effects) => {
+  await moveLegacyStore()
   await storeJson.merge(effects, {})
 
   // S1: a non-allow-all policy from the start (ADR 0004).

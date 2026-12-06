@@ -90,7 +90,7 @@ export const createAuthKey = sdk.Action.withInput(
     return secretResult(
       i18n('Auth Key'),
       i18n(
-        'Use it once on the new device with your server address as the login server. It is not stored and cannot be shown again.',
+        'Enter it on the new device as the auth key, with your server address as the login server. It is not stored and cannot be shown again.',
       ),
       key,
     )
@@ -171,7 +171,9 @@ export const listNodes = sdk.Action.withoutInput(
                 ? i18n('routes: ${routes}', {
                     routes: n.available_routes
                       .map((r) =>
-                        n.approved_routes?.includes(r) ? r : `${r} (pending)`,
+                        n.approved_routes?.includes(r)
+                          ? r
+                          : i18n('${route} (pending)', { route: r }),
                       )
                       .join(', '),
                   })

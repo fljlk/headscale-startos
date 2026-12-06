@@ -1,4 +1,4 @@
-// Parse an account.json read from stdin with the package's accountUrlFrom (F18).
+// Parse an account.json read from stdin with the package's accountUrlFrom.
 import { accountUrlFrom } from '../../startos/lib/lego.ts'
 
 let input = ''

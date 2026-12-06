@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# F17: the certificate-reset wrapper removes exactly lego's four certificate
+# The certificate-reset wrapper removes exactly lego's four certificate
 # files, then runs the wrapped command. Runs in the pinned lego image (its sh).
 # Expected output: "lego-would-run", then "left: keep.txt".
 set -uo pipefail

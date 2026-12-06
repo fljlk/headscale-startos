@@ -45,7 +45,7 @@ export function parseProviderEnv(text: string): ProviderEnvResult {
 /**
  * Render entries as a dotenv file for `lego --env-file`. Values are wrapped in
  * single quotes verbatim: lego's parser takes single-quoted values literally
- * (verified in the Phase 4 Docker test), so `$`, spaces, `#` and `\` survive
+ * (verified in the Docker tests), so `$`, spaces, `#` and `\` survive
  * unchanged. Values containing `'` are rejected by parseProviderEnv.
  */
 export function renderProviderEnv(entries: [string, string][]): string {

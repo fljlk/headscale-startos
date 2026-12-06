@@ -60,7 +60,7 @@ export const deleteUser = sdk.Action.withInput(
     name: i18n('Delete User'),
     description: i18n('Remove a Headscale user.'),
     warning: i18n(
-      'Headscale refuses to delete a user that still has devices. Delete or move its devices first.',
+      'Headscale refuses to delete a user that still has devices. Delete its devices first (List Devices, then Delete Device).',
     ),
     allowedStatuses: 'only-running',
     group: i18n('Users'),

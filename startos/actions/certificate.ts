@@ -37,7 +37,7 @@ export const certificateMode = sdk.Action.withInput(
       'Use the StartOS certificate (default), or a wildcard certificate that keeps the server’s hostname out of public Certificate Transparency logs.',
     ),
     warning: i18n(
-      'Wildcard mode stores DNS-provider credentials on this server. Use a token limited to one TXT record if your provider allows it (see the instructions).',
+      'Wildcard mode stores DNS-provider credentials on this server. Use a token limited to one TXT record if your provider allows it (see the wildcard certificate guide).',
     ),
     allowedStatuses: 'any',
     group: i18n('Settings'),
@@ -202,8 +202,20 @@ export const certificateStatus = sdk.Action.withoutInput(
         'The CAA record lets only this server’s Let’s Encrypt account issue wildcard certificates for your domain. Add it at your DNS host after production issuance works.',
       ),
       group([
-        single(i18n('Mode'), store?.certMode ?? 'startos'),
-        single(i18n('Certificate Authority'), store?.acme.ca ?? '-'),
+        single(
+          i18n('Mode'),
+          store?.certMode === 'wildcard'
+            ? i18n('Wildcard')
+            : i18n('StartOS certificate'),
+        ),
+        single(
+          i18n('Certificate Authority'),
+          store?.certMode !== 'wildcard'
+            ? i18n('Not used')
+            : ca === 'production'
+              ? i18n('Let’s Encrypt production')
+              : i18n('Let’s Encrypt staging'),
+        ),
         single(i18n('Wildcard Certificate Expires'), expiry),
         single(i18n('ACME Account URL'), accountUrl ?? i18n('None'), {
           copyable: true,

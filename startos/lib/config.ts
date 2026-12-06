@@ -126,6 +126,6 @@ export function buildHeadplaneConfig(s: {
     },
     // No `integration` section: absent means none enabled. Listing disabled
     // blocks is not equivalent: Headplane 0.8.2 then requires their fields
-    // (e.g. kubernetes.pod_name) and refuses to start (Phase 4 Docker test).
+    // (e.g. kubernetes.pod_name) and refuses to start (found in the Docker tests).
   }
 }

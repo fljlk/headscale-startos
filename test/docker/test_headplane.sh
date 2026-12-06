@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 4 / T4 + T5: Headplane as the package runs it, and failure paths.
+# Headplane as the package runs it, and failure paths.
 set -uo pipefail
 source ~/.nvm/nvm.sh >/dev/null
 P="$(cd "$(dirname "$0")" && pwd)"

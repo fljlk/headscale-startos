@@ -27,7 +27,7 @@ test('lego run targets *.zone with the staging CA by default', () => {
   assert.equal(a[a.indexOf('--env-file') + 1], paths.providerEnv)
   assert.equal(a[a.indexOf('--path') + 1], paths.legoPath)
   assert.ok(a.includes('--no-random-sleep'))
-  // lego's propagation checks can't work on StartOS: fixed wait instead (F16).
+  // lego's propagation checks can't work on StartOS: fixed wait instead.
   assert.equal(a[a.indexOf('--dns.propagation.wait') + 1], '180s')
   // lego rejects the wait together with either check switch.
   assert.ok(!a.includes('--dns.propagation.disable-ans'))
@@ -72,7 +72,7 @@ test('renewal loop never splices arguments into the shell string', () => {
   assert.ok(cmd.slice(4).includes(evil), 'argument passed positionally')
 })
 
-test('a certificate from another CA or domain is stale (F17)', () => {
+test('a certificate from another CA or domain is stale', () => {
   const meta = (certUrl: string, domains: string[]) =>
     JSON.stringify({ id: 'wildcard', domains, certUrl })
   const staging = 'https://acme-staging-v02.api.letsencrypt.org/acme/cert/ab'
@@ -125,7 +125,7 @@ test('certificate reset never splices the path into the shell string', () => {
   assert.deepEqual(cmd.slice(3), ['lego-reset', evil, '/lego', 'run'])
 })
 
-test('account URL from lego account.json, v5 and v4 shapes (F18)', () => {
+test('account URL from lego account.json, v5 and v4 shapes', () => {
   const v5 = JSON.stringify({
     id: 'headscale',
     server: 'https://acme-v02.api.letsencrypt.org/directory',

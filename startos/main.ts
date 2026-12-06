@@ -88,6 +88,8 @@ export const main = sdk.setupMain(async ({ effects }) =>
       return daemons.addHealthCheck('address' as never, {
         ready: {
           display: i18n('Address'),
+          gracePeriod: 0,
+          trigger: sdk.trigger.onceTrigger,
           fn: () => ({
             result: 'failure',
             message: urlProblemMessage(problem ?? 'outside-wildcard-zone'),
@@ -157,9 +159,10 @@ export const main = sdk.setupMain(async ({ effects }) =>
     const prepare = [
       'set -e',
       `mkdir -p /data/config /data/headscale /data/run ${PATHS.legoPath} ${PATHS.headplaneData}`,
-      `chown -R ${RUN_UID}:${RUN_UID} /data/headscale /data/run /data/acme /data/headplane`,
+      // -h: never follow a symlink a service could have planted.
+      `chown -hR ${RUN_UID}:${RUN_UID} /data/headscale /data/run /data/acme /data/headplane`,
       'chmod 700 /data/headscale /data/acme /data/run',
-      `for f in ${PATHS.providerEnv} ${PATHS.cookieSecret} /data/store.json; do [ -e "$f" ] && chmod 600 "$f" || true; done`,
+      `for f in ${PATHS.providerEnv} ${PATHS.cookieSecret}; do [ -e "$f" ] && chmod 600 "$f" || true; done`,
       'chmod 755 /data/config && chmod 644 /data/config/*.yaml /data/config/*.hujson 2>/dev/null || true',
     ].join('\n')
 
@@ -200,7 +203,7 @@ export const main = sdk.setupMain(async ({ effects }) =>
         ca: acme.ca,
       }
       // After a CA or domain change, the current certificate is replaced
-      // rather than kept until it is due (F17).
+      // rather than kept until it is due.
       const issueArgs = legoRunArgs(
         runArgs,
         zone,

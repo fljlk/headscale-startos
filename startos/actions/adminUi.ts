@@ -20,7 +20,13 @@ export const toggleAdminUi = sdk.Action.withoutInput(
       description: enabled
         ? i18n('The admin web UI is on. Run this to turn it off.')
         : i18n('The admin web UI is off. Run this to turn it on.'),
-      warning: null,
+      warning: enabled
+        ? i18n(
+            'Turns the admin web UI off. Its address stops answering until you turn it on again.',
+          )
+        : i18n(
+            'Turns the admin web UI on, behind its password. Keep its address private.',
+          ),
       allowedStatuses: 'any',
       group: i18n('Admin UI'),
       visibility: 'enabled',
@@ -123,7 +129,9 @@ export const expireUiKeys = sdk.Action.withoutInput(
     description: i18n(
       'Revoke every Headscale API key, signing out every admin UI session.',
     ),
-    warning: null,
+    warning: i18n(
+      'Revokes every Headscale API key. Every admin UI session is signed out, and any other tool using an API key stops working.',
+    ),
     allowedStatuses: 'only-running',
     group: i18n('Admin UI'),
     visibility: 'enabled',

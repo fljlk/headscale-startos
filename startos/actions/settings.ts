@@ -181,7 +181,8 @@ export const nodeExpiry = sdk.Action.withInput(
     return { expiry: known.find((k) => k === e) ?? '0' }
   },
   async ({ effects, input }) => {
-    if (!isDuration(input.expiry, true)) throw new Error('invalid expiry')
+    if (!isDuration(input.expiry, true))
+      throw new Error(i18n('Choose one of the listed expiry values.'))
     await storeJson.merge(effects, { nodeExpiry: input.expiry })
     return null
   },

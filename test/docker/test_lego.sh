@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 4 / T3: lego DNS-01 wildcard issuance against Pebble, exactly as the
+# lego DNS-01 wildcard issuance against Pebble, exactly as the
 # package runs it (UID 65532, /data/acme only, package-built args and env file).
 set -uo pipefail
 source ~/.nvm/nvm.sh >/dev/null

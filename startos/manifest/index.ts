@@ -14,7 +14,7 @@ export const manifest = setupManifest({
   marketingUrl: 'https://headscale.net/',
   donationUrl: 'https://ko-fi.com/headscale',
   description: { short, long },
-  volumes: ['main'],
+  volumes: ['main', 'startos'],
   images: {
     headscale: {
       source: { dockerBuild: { dockerfile: './images/headscale.Dockerfile' } },
