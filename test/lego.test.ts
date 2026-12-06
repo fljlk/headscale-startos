@@ -24,8 +24,11 @@ test('lego run targets *.zone with the staging CA by default', () => {
   assert.equal(a[a.indexOf('--env-file') + 1], paths.providerEnv)
   assert.equal(a[a.indexOf('--path') + 1], paths.legoPath)
   assert.ok(a.includes('--no-random-sleep'))
-  // StartOS containers can't reach authoritative nameservers (F16).
-  assert.ok(a.includes('--dns.propagation.disable-ans'))
+  // lego's propagation checks can't work on StartOS: fixed wait instead (F16).
+  assert.equal(a[a.indexOf('--dns.propagation.wait') + 1], '180s')
+  // lego rejects the wait together with either check switch.
+  assert.ok(!a.includes('--dns.propagation.disable-ans'))
+  assert.ok(!a.includes('--dns.propagation.disable-rns'))
   assert.ok(a.includes('--account-id'))
   assert.ok(!a.includes('--email'))
 })

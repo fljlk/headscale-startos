@@ -11,6 +11,9 @@ export type AcmeSettings = {
   ca: keyof typeof ACME_DIRECTORIES
 }
 
+/** Fixed wait between publishing the TXT record and asking for validation. */
+export const LEGO_PROPAGATION_WAIT_SECONDS = 180
+
 /** A conservative e-mail check; the value only ever reaches lego as one argv entry. */
 export function isEmail(value: string): boolean {
   return /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/.test(
@@ -47,11 +50,15 @@ export function legoRunArgs(
     'ec256',
     '--domains',
     `*.${zone}`,
-    // StartOS containers can't query outside nameservers directly (UDP 53 to
-    // them times out), so lego's default check against the zone's
-    // authoritative servers can never pass. The check through the system
-    // resolver still runs. Found in Phase 5 Stage 2 (F16).
-    '--dns.propagation.disable-ans',
+    // lego's propagation checks can't work on StartOS (F16, Phase 5 Stage 2):
+    // - containers can't query outside nameservers directly (UDP 53 to them
+    //   times out), so the authoritative-server check never passes;
+    // - the system resolver caches the TXT record for its TTL (an hour at
+    //   some providers), so after a retry it returns the previous value.
+    // Wait a fixed time instead; Let's Encrypt then queries the zone's
+    // authoritative servers itself.
+    '--dns.propagation.wait',
+    `${LEGO_PROPAGATION_WAIT_SECONDS}s`,
     ...(opts.randomSleep ? [] : ['--no-random-sleep']),
   ]
 }
