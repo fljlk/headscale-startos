@@ -1,6 +1,6 @@
 # 0008 — Don't override client DNS; keep node expiry at the upstream default, adjustable by action
 
-- Status: Proposed
+- Status: Accepted
 - Origin: **Own choice.** The DNS setting deviates from upstream; the node-expiry setting keeps upstream's default.
 - Date: 2026-12-01
 
@@ -16,12 +16,10 @@
   - `magic_dns: true`;
   - `base_domain: tailnet.internal`. The `.internal` TLD is reserved by ICANN for private use, and it can never collide with a public `server_url`.
   - `override_local_dns: false`, with no global nameservers, so clients keep their own resolvers.
-- **"DNS settings" action:**
-  - change the base domain, validated against the collision rule;
-  - optionally force global nameservers, with a privacy warning.
-- **Node expiry:** keep `0` (upstream). A "Node key expiry" action can set a duration, and the README explains the trade-off and that tagged nodes are exempt.
+- **DNS:** **DNS Settings** changes the base domain (validated against the collision rule) and can force global nameservers, with a privacy warning.
+- **Node expiry:** keep `0` (upstream). **Device Key Expiry** can set a duration.
 
 ## Consequences
 
 - No DNS traffic goes to a third party by default.
-- **Weaker default against stolen devices:** a stolen device stays authorised until an admin expires it. The README points to the "Remove node" action, which runs `nodes expire`.
+- **Weaker default against stolen devices:** a stolen device stays authorised until an admin runs **Expire Device** (`nodes expire`).

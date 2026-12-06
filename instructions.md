@@ -1,6 +1,6 @@
 # Headscale
 
-Your devices pin the public address you choose in step 2 below. Changing it later means logging every device in again, so pick a name you will keep.
+Headscale is your own Tailscale control server: your Tailscale apps log in to it instead of Tailscale's. Devices pin the public address you choose below, so pick a name you will keep.
 
 ## Documentation
 
@@ -8,49 +8,60 @@ Your devices pin the public address you choose in step 2 below. Changing it late
 - [Connecting clients](https://github.com/juanfont/headscale/tree/main/docs/usage) — how to point Tailscale apps at your Headscale server, per platform
 - [Headplane features](https://github.com/tale/headplane/tree/main/docs/features) — the bundled admin web UI
 - [lego DNS providers](https://go-acme.github.io/lego/dns/) — provider codes and credential names for the wildcard certificate mode
+- [Wildcard certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md) — the three certificate modes compared, step by step
 
 ## What you get on StartOS
 
-- **Control server:** your own Tailscale control server. Your Tailscale apps log in to it instead of Tailscale's.
-- **Admin UI:** an optional web interface (Headplane), protected by a password from StartOS.
-- **Actions:** every day-to-day admin task as a StartOS action, including adding users, creating one-time device keys, approving routes and editing the access policy.
-- **Safe by default:** each person's devices can reach only their own devices until you change the access policy.
+- **Control Server:** the address your Tailscale apps log in to.
+- **Admin UI:** a web interface (Headplane), on by default, behind a password from StartOS. Run **Disable Admin UI** if you don't use it.
+- **Actions:** every day-to-day task, such as adding users and devices, approving routes and editing the access policy.
+- **Safe by default:** each user's devices reach only that user's own devices until you change the access policy.
 - **Optional wildcard certificate:** keeps your server's exact hostname out of public certificate logs.
 
 ## Getting set up
 
-1. **Publish the control server.** On the **Control server** interface, add a public domain, for example `<label>.example.com`. Point that name at your server, and forward TCP port 443 on your router to your server (or use StartTunnel).
-2. **Set the primary URL.** Run the **Set primary URL** task and choose the `https://` address of that domain.
-3. **Optional: wildcard certificate.** By default StartOS provides the certificate, and your server's hostname then appears in public certificate logs. To keep it out, run **Certificate mode** and choose **Wildcard (DNS-01)**.
-   - Enter your DNS provider's lego code (for example `cloudflare` or `desec`) and up to three credentials, such as `CF_DNS_API_TOKEN` and its value.
-   - Start with the Let's Encrypt **staging** CA, and switch to production once it works.
+1. **Choose the certificate mode (optional).** By default StartOS provides the certificate, and your hostname then appears in public certificate logs. To keep it out, run **Certificate Mode** first, choose **Wildcard (DNS-01)** and follow the [wildcard certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md).
+2. **Publish the Control Server.** On the **Control Server** interface, add a public domain, for example `hs.example.com`, and point it at your server. Forward TCP port 443 on your router to your server, or use StartTunnel.
+3. **Set the primary URL.** Run the **Set Primary URL** task and choose the `https://` address of that domain.
+4. **Start the service** and wait for the health checks to turn green.
+5. **Create a user** with **Create User**, for example your first name.
 
-   The [certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md) compares the options. Its most private setup:
-   - Hand a small challenge subdomain to deSEC, with a token that can write only that one record.
-   - Add the CAA record shown by **Certificate status**.
-4. **Start the service** and wait for the health checks to turn green. In wildcard mode, the first start takes about 4 minutes while the certificate is issued.
-5. **Create a user** with **Create user**.
-6. **Add a device:**
-   - Run **Create auth key** for that user and copy the key. It is shown only once and is valid for one hour.
-   - On the device, log in to Tailscale with your server's address as the login server, and use the key.
+**From inside your home network**, devices and the server itself reach Headscale through its public name. That needs NAT loopback (also called hairpinning) on your router, or StartTunnel.
+
+## Connecting devices
+
+Run **Create Auth Key** for the user, once per device. The key is shown once, and by default it is valid for one hour and works once. Then, on the device:
+
+- **Android** (Tailscale app): settings menu → **Accounts** → ⋮ → **Use an alternate server** → enter your primary URL. Close any login page that opens. Then settings menu → **Accounts** → ⋮ → **Use an auth key** → paste the key.
+- **iPhone and iPad** (Tailscale app): account icon → **Log in…** → options menu → **Use custom coordination server** → enter your primary URL. The login page then shows an auth ID: run **Register Device** with that ID and the user name. No auth key is needed.
+- **Linux, macOS, Windows:** `tailscale up --login-server <primary URL> --auth-key <key>`.
+
+Your existing Tailscale account stays in the app as another account, so you can switch back at any time. **List Devices** shows every device with its ID.
+
+## Reaching your StartOS services over the tailnet
+
+1. **Log the server in.** In the **Tailscale** service: **Log Out**, then **Sign In with Auth Key**, with a new auth key and your primary URL in **Login Server**. Use the **same user** as your devices: the default policy only lets a user's devices reach each other.
+2. **Serve a service.** On any service's interface page, use **Serve On Tailscale**. Choose **HTTP** or **TCP** mode (HTTPS doesn't work with Headscale yet) and a different port for each service: the server has one tailnet name, so services are told apart by port. Your devices then reach it at that name and port, for example `http://startos.tailnet.internal:8081`.
+3. **To go back to Tailscale:** in the Tailscale service, **Log Out**, then **Sign In** with **Login Server** left blank.
+
+Traffic between your devices is encrypted by the tailnet itself, so HTTP mode is not sent in clear.
 
 ## Using Headscale
 
-### Adding devices
+- **Who can reach what:** **Edit Access Policy** shows the policy and checks your changes before applying them. A policy with a mistake is rejected, and the previous one stays active. Subnet routes and exit nodes need **Approve Routes** and a rule in the policy.
+- **DNS and key expiry:** **DNS Settings** changes the MagicDNS domain or forces resolvers on every device. **Device Key Expiry** requires periodic re-login (default: never).
+- **Admin UI:** open the **Admin UI** interface. StartOS asks for user `admin` and the password from **Show Admin UI Password**; Headplane then asks for an API key from **Create Admin UI Login Key**. Keep this interface private: don't add a public domain to it. If a key may have leaked, run **Expire All API Keys**.
+- **Lost or stolen device:** **Expire Device** logs it out at once; **Delete Device** removes it.
+- **Removing a user:** delete their devices first; Headscale refuses to delete a user who still has devices.
 
-Each new device needs its own key from **Create auth key**. A device that logs in without a key shows a page with an auth ID; enter that ID and the user name in **Register device**. **List devices** shows every device with its ID.
+**Outbound connections.** Headscale downloads Tailscale's relay (DERP) map, and devices that can't connect directly relay through Tailscale's public relays. In wildcard mode, lego also contacts Let's Encrypt and your DNS provider. If you publish through StartTunnel, route outbound traffic through the tunnel too, so these connections leave from the same address.
 
-### Who can reach what
+## FAQ
 
-**Edit access policy** shows the current policy and checks your changes before applying them. A policy with a mistake is rejected, and the previous one stays active.
-
-### Admin UI
-
-1. Open the **Admin UI** interface. StartOS asks for the password shown by **Show admin UI password** (user name `admin`).
-2. Headplane then asks for an API key: create one with **Create admin UI login key**.
-
-Keep this interface private. If a key may have leaked, run **Expire all API keys**.
-
-### Lost or stolen device
-
-Run **Expire device** to log it out immediately, then **Delete device** to remove it.
+- **A device can't log in.** Check, in order: the **Address** and **Control Server** checks are green; port 443 reaches the server from outside (test on mobile data); in wildcard mode, the CA is production; the auth key hasn't expired or been used.
+- **The server's Tailscale service can't log in, but my phone can.** Your router likely lacks NAT loopback (see Getting set up). Enable it, or use StartTunnel.
+- **My phone is connected but can't reach a served service.** The server and the phone must belong to the same user, unless you changed the policy. Check with **List Devices**.
+- **A device dropped off after a while.** Its key expired (**Device Key Expiry**). Log it in again with a new auth key.
+- **Can I change the public address later?** Yes, with **Set Primary URL**, but every device must log in again.
+- **What's in a backup?** Everything, including the server identity, so devices keep working after a restore. StartOS encrypts backups.
+- **How do I rotate secrets?** **Rotate Admin UI Password**; **Expire All API Keys**; for the DNS credential, enter a new one in **Certificate Mode**.

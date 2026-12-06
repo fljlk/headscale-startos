@@ -1,6 +1,6 @@
 # 0004 — The package owns `config.yaml`; seed a same-user-only policy
 
-- Status: Proposed
+- Status: Accepted
 - Origin: **Own choice.** Config ownership follows the convention of other wrappers (a file model, with settings changed by actions). The default policy is ours.
 - Date: 2026-12-01
 
@@ -11,18 +11,7 @@
 
 ## Decision
 
-- **Config file:** `config.yaml` is generated from a zod file model with `.catch()` defaults. Security-relevant keys are **hard-coded** and cannot be changed through actions:
-  - `listen_addr`
-  - `grpc_listen_addr`
-  - `metrics_listen_addr`
-  - `unix_socket`
-  - `noise.private_key_path`
-  - `database`
-  - `disable_check_updates: true`
-  - `logtail.enabled: false`
-  - `policy.mode: file`
-
-  User-facing settings, such as the DNS options and node expiry, change only through validated actions.
+- **Config file:** `config.yaml` is regenerated on every start from a zod file model with `.catch()` defaults. Security-relevant keys (listeners, socket, database, update check, log upload, policy mode) are **hard-coded** and cannot be changed through actions. User-facing settings, such as the DNS options and node expiry, change only through validated actions. The README (*File Models*) lists them.
 - **Policy file:** `policy.hujson` lives on the volume. It is seeded on install with:
 
   ```json
@@ -30,11 +19,11 @@
   ```
 
   Each user's devices can reach only that user's own devices. Upstream documents this pattern and warns it is inefficient only for large deployments.
-- **Editing the policy:** an "Edit access policy" action stores a candidate file, runs `headscale policy check -f` in a temporary subcontainer, and only then replaces the live file and restarts. A rejected policy never reaches the live file.
-- **No raw-config escape hatch in v1.** Operators who need other keys open an issue, and the key gets a typed setting.
+- **Editing the policy:** **Edit Access Policy** validates a candidate file with `headscale policy check -f` in a temporary subcontainer, and only then replaces the live file. A rejected policy never reaches the live file.
+- **No raw-config escape hatch.** Operators who need other keys open an issue, and the key gets a typed setting.
 
 ## Consequences
 
 - No silent allow-all. A single-user home setup behaves as expected: all of my own devices see each other. Adding a second user isolates them by default.
-- `autogroup:self` does not include tagged nodes. The README explains how to grant access to tagged servers.
-- Hard-coded keys mean upstream config changes need a package release. This is acceptable, since minor upgrades already need one (ADR 0007).
+- `autogroup:self` does not include tagged nodes, so tagged servers need their own rule in the policy.
+- Hard-coded keys mean upstream config changes need a package release. This is acceptable, since minor upgrades already need one ([ADR 0007](0007-upgrade-one-minor-at-a-time.md)).

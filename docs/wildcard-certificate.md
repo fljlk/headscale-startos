@@ -8,7 +8,7 @@ Headscale's public address needs a TLS certificate that Tailscale apps trust. Th
 | **2. Wildcard, your DNS host's token** | One API token from your DNS host | A token that can usually edit your **whole domain** | No: only `*.example.com` |
 | **3. Wildcard, locked-down token** (this guide) | A small delegated "challenge zone" and a restricted token (about 30 minutes) | A token that can write **one TXT record**, from **one IP** | No: only `*.example.com` |
 
-**What "CT logs" means.** Every publicly trusted certificate is published in Certificate Transparency logs. Scanners watch them, so a new hostname gets probed within minutes. With a wildcard certificate, the logs show only `*.example.com`. Your exact hostname stays out of them, although it is still visible in DNS lookups and in TLS traffic on the network.
+**What "CT logs" means.** Every publicly trusted certificate is published in Certificate Transparency logs. Scanners watch them, so a new hostname gets probed within minutes. With a wildcard certificate, the logs show only `*.example.com`. Your exact hostname stays out of them, but other channels still show it ([SECURITY.md](../SECURITY.md#residual-risks)).
 
 **Which to pick:**
 - **Mode 1** suits most people. Headscale refuses devices without a valid key, so a known hostname is a privacy cost, not an open door. Pick a label you'll keep, since devices pin it.
@@ -17,12 +17,7 @@ Headscale's public address needs a TLS certificate that Tailscale apps trust. Th
 
 ## Mode 1: StartOS certificate
 
-Follow the package instructions:
-1. Add a public domain to the **Control server** interface and point it at your server.
-2. Forward TCP 443 to your server, or use StartTunnel.
-3. Run **Set primary URL**.
-
-Leave **Certificate mode** on **StartOS certificate**.
+Leave **Certificate Mode** on **StartOS certificate** and follow "Getting set up" in the package instructions ([`instructions.md`](../instructions.md)).
 
 ## Mode 2: wildcard with your DNS host's own token
 
@@ -63,7 +58,7 @@ Throughout this guide, replace:
 ### Before you start
 
 - **Your domain:** its DNS host must let you add A, CNAME and NS records, and ideally CAA records. Most do; for example, Vercel lists NS records for "delegating a subdomain to other nameservers".
-- **Public reachability on port 443:** either a router forward of TCP 443 to your StartOS server, or a StartTunnel gateway.
+- **Public reachability on port 443:** a router forward or a StartTunnel gateway.
 - **Static IP:** if your public IP changes, skip the IP lock in step 2 and keep your A record updated.
 
 ### Step 1: create the challenge zone at deSEC
@@ -79,7 +74,7 @@ Throughout this guide, replace:
      | `acme-x7` | NS | `ns2.desec.org` |
 
      Use the nameservers deSEC shows on the domain's page if they differ. If your DNS host can't publish DS records, the delegation isn't DNSSEC-signed. That's fine for this purpose.
-   - **A free `dedyn.io` name**, such as `k7q2xw9m.dedyn.io`, created the same way (one per account). deSEC sometimes suspends new `dedyn.io` registrations, which was the case in December 2026. A `dedyn.io` zone needs no NS records.
+   - **A free `dedyn.io` name**, such as `yourzone.dedyn.io`, created the same way (one per account). deSEC sometimes suspends new `dedyn.io` registrations. A `dedyn.io` zone needs no NS records.
    - **A separate cheap domain**, delegated entirely to deSEC with DNSSEC.
 4. **Check the delegation** (subdomain or separate domain). It may take a few minutes:
 
@@ -245,33 +240,31 @@ On Linux or macOS: `dig +short CNAME _acme-challenge.example.com @1.1.1.1` and `
 
 ### Step 5: configure the package in StartOS
 
-1. **Certificate mode.** In **Headscale → Actions → Certificate mode**, set:
+1. **Certificate mode.** In **Headscale → Actions → Certificate Mode**, set:
    - Mode: **Wildcard (DNS-01)**
    - DNS provider: `desec`
    - Certificate authority: **Let's Encrypt staging** (testing)
    - Credential 1: name `DESEC_TOKEN`, value: the token from step 2
-   - No other credential is needed. In particular, `DESEC_PROPAGATION_TIMEOUT` has no effect: the package always waits a fixed 3 minutes (see step 4).
-2. **Public domain.** On the **Control Server** interface, add `hs.example.com` as a public domain on your router (or StartTunnel) gateway. If asked for a certificate authority, choose **Local Root CA**: in this mode Headscale serves its own wildcard certificate, and StartOS only routes the connection.
-3. **Primary URL.** Run **Set primary URL** and choose `https://hs.example.com`.
-4. **Start and check.** Start Headscale and watch the **Certificate** health check. The first start takes about 4 minutes, and Headscale only starts once the certificate is there:
-   - lego publishes the challenge record, then waits a fixed **3 minutes**;
+   - No other credential is needed. `DESEC_PROPAGATION_TIMEOUT` has no effect: the wait is fixed (item 4).
+2. **Public domain.** On the **Control Server** interface, add `hs.example.com` as a public domain on your router (or StartTunnel) gateway. Don't choose Let's Encrypt for it: in this mode Headscale serves its own wildcard certificate, and StartOS only routes the connection. The address then shows **Self signed** as its certificate authority.
+3. **Primary URL.** Run **Set Primary URL** and choose `https://hs.example.com`.
+4. **Start and check.** Start Headscale and watch the **Certificate** health check and the logs. Headscale starts only once the certificate exists, so the first start takes about 4 minutes:
+   - lego publishes the challenge record, then waits a fixed **3 minutes** (it can't check the record itself: [README](../README.md#image-and-container-runtime));
    - Let's Encrypt then checks the record with your DNS host's servers and issues the certificate.
-
-   The logs show lego's progress. lego doesn't check the record itself, because on StartOS it can't query outside nameservers directly and the server's resolver may hold an old value.
 
 ### Step 6: make it reachable
 
-Forward TCP 443 on your router to your server's LAN address (or rely on StartTunnel). StartOS answers only names it serves; connections for any other name are refused.
+Forward TCP 443 on your router to your server's LAN address, or rely on StartTunnel. StartOS answers only names it serves; connections for any other name are refused.
 
-Test from outside your network, for example a phone on mobile data. A staging certificate is not trusted by browsers or apps, which is expected; you'll switch to production next.
+Test from outside your network, for example a phone on mobile data. Browsers and apps don't trust a staging certificate; that's expected, and you switch to production next.
 
 ### Step 7: switch to production and pin the CA
 
-1. **Production.** Run **Certificate mode** again and change the CA to **Let's Encrypt production**. Leave the credential fields empty to keep the stored token. Wait for the **Certificate** check to turn green.
+1. **Production.** Run **Certificate Mode** again and change the CA to **Let's Encrypt production**. Leave the credential fields empty to keep the stored token. Wait for the **Certificate** check to turn green.
 2. **Check before pinning (optional step).** The CAA record below allows wildcard certificates for your domain **only** to your server. Skip it if anything else already gets a wildcard for this domain:
    - **Your website's host:** platforms such as Vercel or Netlify often serve your site with a wildcard certificate (`*.example.com`) and renew it themselves. Look at your site's certificate (browser padlock, or `openssl s_client -connect example.com:443 -servername example.com </dev/null | openssl x509 -noout -subject -ext subjectAltName`). If it lists `*.example.com`, pinning would block that host's renewals.
    - **Existing CAA records:** if your domain already has `issue` records (some hosts add their own), they also apply to wildcards until you add `issuewild`. Keep them, and keep `letsencrypt.org` among them.
-3. **CAA line.** Run **Certificate status** and copy the suggested CAA record. It names your production ACME account; a reinstall creates a new account, so copy it again then.
+3. **CAA line.** Run **Certificate Status** and copy the suggested CAA record. It names your production ACME account; a reinstall creates a new account, so copy it again then.
 4. **Add it.** Add the record at your domain's DNS host:
 
    ```
@@ -281,15 +274,15 @@ Test from outside your network, for example a phone on mobile data. A staging ce
    - `issuewild` restricts **wildcard** certificates only. Normal certificates for your other names are unaffected.
    - Not every DNS host or plan allows CAA records; check yours.
    - To check it: `dig +short CAA example.com @1.1.1.1` on Linux or macOS, or an online DNS lookup tool. PowerShell's `Resolve-DnsName` can't query CAA records.
-5. **Log in a device.** Create a user and an auth key with the package's actions, then log a device in with your server address as the login server.
+5. **Log in your devices:** see "Connecting devices" in the package instructions.
 
 ### Maintenance
 
 - **Renewal is automatic:** lego checks twice a day and renews when due; Headscale restarts briefly to load the new certificate. Each renewal uses the token, so it never hits the 120-day "unused" expiry.
-- **Replace the token:** create a new one (step 2) and enter it in **Certificate mode**; then delete the old one:
+- **Replace the token:** create a new one (step 2) and enter it in **Certificate Mode**; then delete the old one:
   - in deSEC's web interface;
   - or log in again and run `DELETE https://desec.io/api/v1/auth/tokens/<id>/`.
-- **Leaving wildcard mode:** switching back to the StartOS certificate erases the stored token from the server. Delete it at deSEC too.
+- **Leaving wildcard mode:** switching back to the StartOS certificate erases the server's copy of the token. Delete it at deSEC too.
 
 ### Troubleshooting
 
@@ -302,4 +295,4 @@ Test from outside your network, for example a phone on mobile data. A staging ce
 | 403 from deSEC (Headscale logs) | The token's IP lock doesn't match your current public IP, or the policy names a different zone |
 | 429 from deSEC (Headscale logs) | Rate limit (about 100 record changes per hour per zone); wait and retry |
 | "Address" check fails in wildcard mode | The primary URL must be exactly one label under your domain, e.g. `hs.example.com`, not `a.b.example.com` |
-| Production renewal refused after adding CAA | The CAA record names another account, such as the staging one; copy it again from **Certificate status** in production |
+| Production renewal refused after adding CAA | The CAA record names another account, such as the staging one; copy it again from **Certificate Status** in production |
