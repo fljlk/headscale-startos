@@ -56,7 +56,7 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 - **What was done:** the dump file was deleted, and the password was rotated in check 9. The old value no longer works (check 11).
 - **How it's prevented:** later status queries extract status fields only.
 
-## Stage 2: public, wildcard certificate (in preparation)
+## Stage 2: public, wildcard certificate (in progress)
 
 **Prepared (2026-12-05):**
 - Headscale reinstalled clean.
@@ -69,7 +69,22 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 - **Records at the operator's DNS host:** the `_acme-challenge` CNAME into the challenge zone, and the A record for `<label>.<operator-domain>`. The delegation, CNAME and A record were verified from 1.1.1.1 and 8.8.8.8; deSEC answers authoritatively for the challenge zone.
 - **lego:** v5.6.0 follows CNAMEs by default, and its deSEC provider resolves the zone that owns the CNAME target, which matches the token's policy (source check).
 
+**Package on the public name (2026-12-06):**
+- **Exposure survey before any forward** (read-only, from the StartOS database): no service had a public address enabled. The only public domain was a disabled leftover on the StartOS UI itself; the operator removed it.
+- **Public domain:** `<label>.<operator-domain>` added to the Control Server interface on the router gateway, with no StartOS Let's Encrypt certificate (passthrough). **Certificate mode:** wildcard, `desec`, staging, entered by the operator.
+- **First start failed (F16):** lego wrote the challenge record (the token and its policy worked), then timed out after 10 minutes on every attempt.
+  - Build `19a22ea`: lego's direct query to deSEC's nameservers (`ns2.desec.org`, UDP 53) timed out from the container, while the PC on the same LAN got an answer in under 20 ms.
+  - With that check skipped, StartOS's resolver (`10.0.3.1`) returned the challenge value of an earlier attempt, cached under deSEC's one-hour TTL.
+  - Retries were harmless: each authorization was deactivated before validation, and each cost two record changes at deSEC.
+- **Fixed build** `d04f852` (SHA-256 `52755fb7…0bb66395`, also brings the Headscale logo icon), sideloaded with the operator's approval over the running install. The same-version sideload kept the data, settings and stored token.
+
+| # | Check | Result |
+|---|---|---|
+| 16 | Staging issuance | lego waits 180 s, Let's Encrypt validates through the CNAME, and the certificate is written about 3 min 15 s after start |
+| 17 | Health after issuance | `address`, `certificate` ("valid for 63 more days"), `headscale` and `headplane` all green; no task raised |
+| 18 | Served certificate (LAN, SNI `<label>.<operator-domain>`) | `CN=*.<operator-domain>`, SAN `*.<operator-domain>` only, issuer Let's Encrypt `(STAGING)`; Headscale's own certificate through StartOS passthrough (V2 on real StartOS) |
+
 **Waiting on the operator:**
-- the router forward of TCP 443.
+- the router forward of TCP 443, then the outside test.
 
 ## Stage 3: the server's Tailscale service switches to Headscale (pending)

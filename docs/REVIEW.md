@@ -33,6 +33,7 @@ Severity reflects impact on a real install.
 | F13 | (High if true) | Suspected: `lego run` re-issues on every start, causing a restart loop and rate limits | Independent review (suspected) | **Disproved** by T3: second run logs "Skip renewal" |
 | F14 | — | A digest in the manifest's `dockerTag` fails at pack time | Phase 3 test (V3) | **Resolved**: digest-pinned `images/*.Dockerfile` (ADR 0006); aarch64 binary verified |
 | F15 | Low | DNS settings accepted a base domain clashing with the primary URL, which would stop Headscale at its next start | Phase 5 Stage 1 on StartOS | **Fixed** `8d86d2e`: rejected up front |
+| F16 | High | Wildcard issuance could never succeed on StartOS. lego's propagation checks don't work there: (1) containers can't query outside nameservers directly (UDP 53 times out), so the authoritative-server check fails; (2) the system resolver caches the TXT record for its TTL (an hour at deSEC), so after a retry it returns the previous attempt's value. The Docker tests missed it because they pass their own resolver | Phase 5 Stage 2 on StartOS | **Fixed** `19a22ea` (partial), then `d04f852`: no checks, a fixed 180 s wait, then Let's Encrypt validates against the authoritative servers. Staging `*.<zone>` issued on the server in about 3 minutes |
 
 **Confirmed correct by the independent review against source:**
 - every Headscale CLI subcommand and flag used by the actions;
@@ -81,7 +82,7 @@ Severity reflects impact on a real install.
    - action forms, masked results, tasks and translations;
    - the primary-URL picker showing public domains only;
    - backup and restore, uninstall and reinstall.
-5. **Real Let's Encrypt staging,** through the operator's CNAME-delegated challenge zone (needs the operator's DNS).
+5. **Real Let's Encrypt staging,** through the operator's CNAME-delegated challenge zone (needs the operator's DNS). **Done in Stage 2,** after fixing F16, which only a real StartOS could reveal.
 6. **ARM at runtime:** only the binary architecture was verified, on a package nobody has run.
 
 ## 5. Residual risks
