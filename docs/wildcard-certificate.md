@@ -250,10 +250,14 @@ On Linux or macOS: `dig +short CNAME _acme-challenge.example.com @1.1.1.1` and `
    - DNS provider: `desec`
    - Certificate authority: **Let's Encrypt staging** (testing)
    - Credential 1: name `DESEC_TOKEN`, value: the token from step 2
-   - Credential 2: name `DESEC_PROPAGATION_TIMEOUT`, value `600`. deSEC's minimum TTL can make new records take a few minutes to be visible.
+   - No other credential is needed. In particular, `DESEC_PROPAGATION_TIMEOUT` has no effect: the package always waits a fixed 3 minutes (see step 4).
 2. **Public domain.** On the **Control Server** interface, add `hs.example.com` as a public domain on your router (or StartTunnel) gateway. If asked for a certificate authority, choose **Local Root CA**: in this mode Headscale serves its own wildcard certificate, and StartOS only routes the connection.
 3. **Primary URL.** Run **Set primary URL** and choose `https://hs.example.com`.
-4. **Start and check.** Start Headscale and watch the **Certificate** health check. The first issuance takes a few minutes; the logs show lego's progress.
+4. **Start and check.** Start Headscale and watch the **Certificate** health check. The first start takes about 4 minutes, and Headscale only starts once the certificate is there:
+   - lego publishes the challenge record, then waits a fixed **3 minutes**;
+   - Let's Encrypt then checks the record with your DNS host's servers and issues the certificate.
+
+   The logs show lego's progress. lego doesn't check the record itself, because on StartOS it can't query outside nameservers directly and the server's resolver may hold an old value.
 
 ### Step 6: make it reachable
 
@@ -291,7 +295,7 @@ Test from outside your network, for example a phone on mobile data. A staging ce
 | `domain_limit_exceeded` when creating the challenge zone | Your deSEC account already holds a domain, often your main domain added by mistake. Delete it at deSEC |
 | "Domain registration under dedyn.io is currently suspended" | Use a subdomain of your own domain instead (step 1) |
 | deSEC shows the challenge zone as "Delegated elsewhere" | The NS records at your DNS host are missing or still propagating. Check with step 1.4 |
-| lego times out waiting for propagation (Headscale logs) | The CNAME or the NS delegation is missing or wrong, or propagation needs longer: raise `DESEC_PROPAGATION_TIMEOUT` |
+| Let's Encrypt validation fails after the 3-minute wait (Headscale logs: wrong or missing TXT record, NXDOMAIN) | The CNAME or the NS delegation is missing or wrong: check them with steps 1.4 and 4. Rarely, a DNS host slower than 3 minutes; the package retries on its own |
 | 403 from deSEC (Headscale logs) | The token's IP lock doesn't match your current public IP, or the policy names a different zone |
 | 429 from deSEC (Headscale logs) | Rate limit (about 100 record changes per hour per zone); wait and retry |
 | "Address" check fails in wildcard mode | The primary URL must be exactly one label under your domain, e.g. `hs.example.com`, not `a.b.example.com` |

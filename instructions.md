@@ -28,7 +28,7 @@ Your devices pin the public address you choose in step 2 below. Changing it late
    The [certificate guide](https://github.com/fljlk/headscale-startos/blob/master/docs/wildcard-certificate.md) compares the options. Its most private setup:
    - Hand a small challenge subdomain to deSEC, with a token that can write only that one record.
    - Add the CAA record shown by **Certificate status**.
-4. **Start the service** and wait for the health checks to turn green.
+4. **Start the service** and wait for the health checks to turn green. In wildcard mode, the first start takes about 4 minutes while the certificate is issued.
 5. **Create a user** with **Create user**.
 6. **Add a device:**
    - Run **Create auth key** for that user and copy the key. It is shown only once and is valid for one hour.

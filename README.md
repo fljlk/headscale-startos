@@ -44,7 +44,7 @@ The package runs three upstream images, unmodified, for x86_64 and aarch64. Each
 |---|---|---|---|---|
 | `headscale` | `headscale/headscale` (distroless) | UID 65532 | `/data/config` (read-only), `/data/headscale`, `/data/run`, plus the certificate folder (read-only) in wildcard mode | `headscale serve`, and `configtest` before it |
 | `prepare` | `goacme/lego` (Alpine) | root | whole volume | Oneshot at every start: creates folders, sets ownership to 65532 and file modes |
-| `lego` | `goacme/lego` | UID 65532 | `/data/acme` only | Wildcard mode only: issues `*.<zone>` before start, then tries renewal twice a day |
+| `lego` | `goacme/lego` | UID 65532 | `/data/acme` only | Wildcard mode only: issues `*.<zone>` before start, then tries renewal twice a day. Waits a fixed 3 minutes after publishing the challenge record instead of checking it (containers cannot query outside nameservers, and the system resolver caches) |
 | `headplane` | `ghcr.io/tale/headplane` | UID 65532 | `/data/headplane`, plus `config.yaml` read-only | Admin web UI, while enabled |
 | `headscale-cli` | `headscale/headscale` | root | whole volume | Short-lived, per action: runs the `headscale` CLI against the unix socket |
 | `lego-status` | `goacme/lego` | root | `/data/acme` (read-only) | Short-lived: reads the configured CA's ACME account URL for **Certificate status** |
