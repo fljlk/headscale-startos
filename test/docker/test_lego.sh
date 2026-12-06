@@ -50,7 +50,7 @@ run_lego() {
     -e LEGO_CA_CERTIFICATES=/data/acme/pebble.minica.pem \
     --entrypoint /lego $LG \
     $(node -e 'process.stdout.write(JSON.parse(process.argv[1]).slice(1).join("\n"))' "$ARGS" | tr '\n' ' ') \
-    --dns.resolvers challtestsrv:8053 --dns.propagation.disable-ans 2>&1
+    --dns.resolvers challtestsrv:8053 2>&1
 }
 
 echo "== first run (issue)"

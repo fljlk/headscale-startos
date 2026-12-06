@@ -47,6 +47,11 @@ export function legoRunArgs(
     'ec256',
     '--domains',
     `*.${zone}`,
+    // StartOS containers can't query outside nameservers directly (UDP 53 to
+    // them times out), so lego's default check against the zone's
+    // authoritative servers can never pass. The check through the system
+    // resolver still runs. Found in Phase 5 Stage 2 (F16).
+    '--dns.propagation.disable-ans',
     ...(opts.randomSleep ? [] : ['--no-random-sleep']),
   ]
 }

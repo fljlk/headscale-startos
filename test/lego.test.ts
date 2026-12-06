@@ -24,6 +24,8 @@ test('lego run targets *.zone with the staging CA by default', () => {
   assert.equal(a[a.indexOf('--env-file') + 1], paths.providerEnv)
   assert.equal(a[a.indexOf('--path') + 1], paths.legoPath)
   assert.ok(a.includes('--no-random-sleep'))
+  // StartOS containers can't reach authoritative nameservers (F16).
+  assert.ok(a.includes('--dns.propagation.disable-ans'))
   assert.ok(a.includes('--account-id'))
   assert.ok(!a.includes('--email'))
 })
