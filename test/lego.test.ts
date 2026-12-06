@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  accountUrlFrom,
   ACME_DIRECTORIES,
   certIsStale,
   isEmail,
@@ -122,6 +123,35 @@ test('certificate reset never splices the path into the shell string', () => {
   assert.ok(!cmd[2].includes(evil))
   assert.match(cmd[2], /exec "\$@"$/)
   assert.deepEqual(cmd.slice(3), ['lego-reset', evil, '/lego', 'run'])
+})
+
+test('account URL from lego account.json, v5 and v4 shapes (F18)', () => {
+  const v5 = JSON.stringify({
+    id: 'headscale',
+    server: 'https://acme-v02.api.letsencrypt.org/directory',
+    registration: {
+      status: 'valid',
+      orders: 'https://acme-v02.api.letsencrypt.org/acme/orders/1',
+      accountURL: 'https://acme-v02.api.letsencrypt.org/acme/acct/123',
+    },
+  })
+  assert.equal(
+    accountUrlFrom(v5),
+    'https://acme-v02.api.letsencrypt.org/acme/acct/123',
+  )
+  const v4 = JSON.stringify({
+    registration: { body: {}, uri: 'https://example.test/acct/9' },
+  })
+  assert.equal(accountUrlFrom(v4), 'https://example.test/acct/9')
+  // Nothing usable: no account yet, garbage, or a value unfit for DNS.
+  assert.equal(accountUrlFrom(''), null)
+  assert.equal(accountUrlFrom('{"a":1}{"b":2}'), null)
+  assert.equal(
+    accountUrlFrom(
+      JSON.stringify({ registration: { accountURL: 'https://x/"; a' } }),
+    ),
+    null,
+  )
 })
 
 test('email check', () => {

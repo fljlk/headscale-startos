@@ -93,6 +93,27 @@ export function certIsStale(
 }
 
 /**
+ * The ACME account URL from lego's account.json, for the CAA `accounturi`.
+ * lego v5 writes `registration.accountURL`; v4 wrote `uri`. Only `https`
+ * URLs are returned, since the value ends up in a DNS record.
+ */
+export function accountUrlFrom(accountJson: string): string | null {
+  try {
+    const a = JSON.parse(accountJson) as {
+      uri?: unknown
+      registration?: { accountURL?: unknown; uri?: unknown }
+    }
+    const url =
+      a.registration?.accountURL ?? a.uri ?? a.registration?.uri ?? null
+    return typeof url === 'string' && /^https:\/\/[^\s"]+$/.test(url)
+      ? url
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Prefix a lego command with the removal of the current certificate files, so
  * lego obtains a new certificate. The path goes in as a positional parameter,
  * never into the shell string.

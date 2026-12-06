@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import { providerEnv, wildcardCert } from '../fileModels/files'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { ACME_DIRECTORIES, isEmail } from '../lib/lego'
+import { accountUrlFrom, ACME_DIRECTORIES, isEmail } from '../lib/lego'
 import {
   isProviderCode,
   parseProviderEnv,
@@ -178,15 +178,15 @@ export const certificateStatus = sdk.Action.withoutInput(
             'sh',
             '-c',
             // Paths come in as positional parameters, not spliced into the script.
-            'find "$1" -path "*/$2/*" -name account.json -exec cat {} + 2>/dev/null | head -c 65536',
+            // One account file only, so the output stays one JSON document.
+            'f=$(find "$1" -path "*/$2/*" -name account.json 2>/dev/null | head -n 1); [ -n "$f" ] && head -c 65536 "$f"',
             'lego-status',
             `${PATHS.legoPath}/accounts`,
             caHost,
           ],
           { timeout: 10_000 },
         )
-        const m = String(res.stdout).match(/"uri"\s*:\s*"([^"]+)"/)
-        return m ? m[1] : null
+        return accountUrlFrom(String(res.stdout))
       },
     )
     const expiry = pem ? new X509Certificate(pem).validTo : i18n('None')
