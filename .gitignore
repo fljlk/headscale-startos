@@ -12,5 +12,5 @@ docs/private/
 .gitleaks.local.toml
 # Local test artifacts
 .test-tmp/
-# Phase 4 Docker harness scratch data
+# Docker test harness scratch data
 test/docker/.work/

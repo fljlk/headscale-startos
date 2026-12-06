@@ -1,6 +1,6 @@
 # Install with `pre-commit install`. Local hooks only, so there are no
 # third-party hook repositories to pin. Each tool's version is pinned where
-# it's installed: gitleaks per CONTRIBUTING.md, everything else by the lockfile.
+# it's installed: gitleaks at the version pinned in .github/workflows/ci.yml, everything else by the lockfile.
 repos:
   - repo: local
     hooks:
