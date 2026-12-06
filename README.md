@@ -13,6 +13,10 @@
 
 > **Status:** under development. This README describes the package as implemented, and is checked against a running install before the first release.
 
+**Credits:**
+- **Icon:** the Headscale "dots" logo from [`docs/assets/logo/headscale3-dots.svg`](https://github.com/juanfont/headscale/blob/main/docs/assets/logo/headscale3-dots.svg), unchanged on a square background. Copyright (c) 2020, Juan Font, used under Headscale's [BSD-3-Clause license](https://github.com/juanfont/headscale/blob/main/LICENSE).
+- **Affiliation:** Headscale and Headplane are independent projects; this package is not affiliated with or endorsed by them.
+
 ---
 
 ## Table of Contents
