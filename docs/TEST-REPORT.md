@@ -56,12 +56,12 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 - **What was done:** the dump file was deleted, and the password was rotated in check 9. The old value no longer works (check 11).
 - **How it's prevented:** later status queries extract status fields only.
 
-## Stage 2: public, wildcard certificate (in progress)
+## Stage 2: public, wildcard certificate (passed)
 
 **Prepared (2026-12-05):**
 - Headscale reinstalled clean.
 - Operator runbook written; it is private, because it names the operator domain.
-- CAA `issuewild` pinning is planned after the first production certificate.
+- CAA `issuewild` pinning was planned after the first production certificate (dropped, see below).
 
 **DNS ready (2026-12-06):**
 - **Challenge zone:** a subdomain of the operator domain, delegated to deSEC with NS records. New `dedyn.io` registrations were suspended at deSEC, and the main domain, added at deSEC by mistake, had taken the account's only domain slot (`domain_limit_exceeded`); the guide now covers both cases.
@@ -84,7 +84,37 @@ Operator-specific identifiers are replaced with placeholders (ADR 0009):
 | 17 | Health after issuance | `address`, `certificate` ("valid for 63 more days"), `headscale` and `headplane` all green; no task raised |
 | 18 | Served certificate (LAN, SNI `<label>.<operator-domain>`) | `CN=*.<operator-domain>`, SAN `*.<operator-domain>` only, issuer Let's Encrypt `(STAGING)`; Headscale's own certificate through StartOS passthrough (V2 on real StartOS) |
 
-**Waiting on the operator:**
-- the router forward of TCP 443, then the outside test.
+**Outside test (2026-12-06):** router forward of TCP 443 only; the PC on a phone's mobile-data hotspot (confirmed by a public-IP lookup, not the home address).
 
-## Stage 3: the server's Tailscale service switches to Headscale (pending)
+| # | Check | Result |
+|---|---|---|
+| 19 | `https://<label>.<operator-domain>/health` | Passes; only Headscale answers |
+| 20 | The bare public IP, the operator's main domain and random names sent to the public IP | TLS alert; StartOS refuses names it doesn't serve |
+| 21 | Other ports (22, 8080) | Closed. Port 80 looked open, but it also did for an unused RFC 5737 address: the mobile carrier's proxy, not the server |
+
+**Production (2026-12-06):**
+- **F17:** after switching the CA to production, the staging certificate stayed in use. Fixed in `e875312`; the production certificate was issued on the next start.
+- **F18:** **Certificate status** showed no account URL. Fixed in `cce2c1f`.
+
+| # | Check | Result |
+|---|---|---|
+| 22 | Served certificate | Let's Encrypt production, SAN `*.<operator-domain>`, 90 days; verifies against the system trust store |
+| 23 | Health | All checks green |
+| 24 | Certificate status | Production account URL and the suggested CAA line |
+
+**CAA: not added.** The operator's website host serves the site with its own wildcard certificate for the same domain and publishes its own CAA `issue` records. An `issuewild` pin would have blocked that host's renewals. The guide now tells readers to check this first.
+
+## Stage 3: the server's Tailscale service switches to Headscale (passed)
+
+**Done by the operator in the StartOS UI (2026-12-06),** so no auth key passed through the assistant:
+1. **Headscale:** Create User, then one single-use auth key per device.
+2. **Phone:** the Tailscale app, with the server address as a custom coordination server and the auth key. The phone's Tailscale account stays in the app, so switching back is one tap.
+3. **Server:** the Tailscale service's **Log Out**, then **Sign In with Auth Key** with the server address in **Login Server**. NAT loopback on the router lets it reach the public name from inside.
+
+| # | Check | Result |
+|---|---|---|
+| 25 | **List Devices** | Both the phone and the server |
+| 26 | A service over the tailnet | The phone reaches Vaultwarden through the Tailscale service's **Serve On Tailscale** route in HTTP mode |
+| 27 | HTTPS serve mode | Not available: Headscale 0.29.8 can't issue tailnet certificates (merged upstream for a later release, juanfont/headscale#3554) |
+
+**Rollback, if needed:** the Tailscale service's **Log Out**, then **Sign In** with Login Server left blank; on the phone, switch back to the Tailscale account.

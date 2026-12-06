@@ -34,6 +34,8 @@ Severity reflects impact on a real install.
 | F14 | — | A digest in the manifest's `dockerTag` fails at pack time | Phase 3 test (V3) | **Resolved**: digest-pinned `images/*.Dockerfile` (ADR 0006); aarch64 binary verified |
 | F15 | Low | DNS settings accepted a base domain clashing with the primary URL, which would stop Headscale at its next start | Phase 5 Stage 1 on StartOS | **Fixed** `8d86d2e`: rejected up front |
 | F16 | High | Wildcard issuance could never succeed on StartOS. lego's propagation checks don't work there: (1) containers can't query outside nameservers directly (UDP 53 times out), so the authoritative-server check fails; (2) the system resolver caches the TXT record for its TTL (an hour at deSEC), so after a retry it returns the previous attempt's value. The Docker tests missed it because they pass their own resolver | Phase 5 Stage 2 on StartOS | **Fixed** `19a22ea` (partial), then `d04f852`: no checks, a fixed 180 s wait, then Let's Encrypt validates against the authoritative servers. Staging `*.<zone>` issued on the server in about 3 minutes |
+| F17 | Medium | Switching the CA from staging to production kept serving the staging certificate: `lego run` only renews when due, so it skipped the new CA | Phase 5 Stage 2 on StartOS | **Fixed** `e875312`: a certificate from another CA or zone is deleted before `lego run`, and the certificate check reports it until then. Production certificate issued |
+| F18 | Low | **Certificate status** showed no ACME account URL, so no CAA record: lego v5 stores it as `registration.accountURL`, the action read v4's `uri` | Phase 5 Stage 2 on StartOS | **Fixed** `cce2c1f`: reads both shapes, https URLs only, one account file |
 
 **Confirmed correct by the independent review against source:**
 - every Headscale CLI subcommand and flag used by the actions;
@@ -95,9 +97,4 @@ Severity reflects impact on a real install.
 
 ## 6. Readiness
 
-The package is ready for **Stage 1 (private-only) on the production server**, subject to the user's approval:
-- no DNS records or router changes;
-- a LAN Tailscale test client;
-- the existing Tailscale service untouched.
-
-Stage 1 covers items 1–4 of §4. Stages 2 and 3 follow only after Stage 1 is green.
+Stages 1 to 3 passed on the production server (`docs/TEST-REPORT.md`): private use, the public wildcard certificate in production, and the server's own Tailscale service on Headscale. Still open: a backup and restore test on a dedicated target.

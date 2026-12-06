@@ -268,17 +268,20 @@ Test from outside your network, for example a phone on mobile data. A staging ce
 ### Step 7: switch to production and pin the CA
 
 1. **Production.** Run **Certificate mode** again and change the CA to **Let's Encrypt production**. Leave the credential fields empty to keep the stored token. Wait for the **Certificate** check to turn green.
-2. **CAA line.** Run **Certificate status** and copy the suggested CAA record. It names your production ACME account.
-3. **Add it.** Add the record at your domain's DNS host:
+2. **Check before pinning (optional step).** The CAA record below allows wildcard certificates for your domain **only** to your server. Skip it if anything else already gets a wildcard for this domain:
+   - **Your website's host:** platforms such as Vercel or Netlify often serve your site with a wildcard certificate (`*.example.com`) and renew it themselves. Look at your site's certificate (browser padlock, or `openssl s_client -connect example.com:443 -servername example.com </dev/null | openssl x509 -noout -subject -ext subjectAltName`). If it lists `*.example.com`, pinning would block that host's renewals.
+   - **Existing CAA records:** if your domain already has `issue` records (some hosts add their own), they also apply to wildcards until you add `issuewild`. Keep them, and keep `letsencrypt.org` among them.
+3. **CAA line.** Run **Certificate status** and copy the suggested CAA record. It names your production ACME account; a reinstall creates a new account, so copy it again then.
+4. **Add it.** Add the record at your domain's DNS host:
 
    ```
    example.com.  CAA  0 issuewild "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/…; validationmethods=dns-01"
    ```
 
-   - `issuewild` restricts **wildcard** certificates only. Normal certificates for your other sites, such as a website hosted elsewhere, are unaffected.
+   - `issuewild` restricts **wildcard** certificates only. Normal certificates for your other names are unaffected.
    - Not every DNS host or plan allows CAA records; check yours.
    - To check it: `dig +short CAA example.com @1.1.1.1` on Linux or macOS, or an online DNS lookup tool. PowerShell's `Resolve-DnsName` can't query CAA records.
-4. **Log in a device.** Create a user and an auth key with the package's actions, then log a device in with your server address as the login server.
+5. **Log in a device.** Create a user and an auth key with the package's actions, then log a device in with your server address as the login server.
 
 ### Maintenance
 
