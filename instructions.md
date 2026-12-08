@@ -63,5 +63,6 @@ Traffic between your devices is encrypted by the tailnet itself, so HTTP mode is
 - **My phone is connected but can't reach a served service.** The server and the phone must belong to the same user, unless you changed the policy. Check with **List Devices**.
 - **A device dropped off after a while.** Its key expired (**Device Key Expiry**). Log it in again with a new auth key.
 - **Can I change the public address later?** Yes, with **Set Primary URL**, but every device must log in again.
+- **After reinstalling, Headscale waits for Set Primary URL.** Uninstalling removes the **Control Server**'s public domain, even when the data is kept. Add it again (in wildcard mode, as **Self signed**, not Let's Encrypt), then run **Set Primary URL** if it's still asked for. Devices reconnect on their own.
 - **What's in a backup?** Everything, including the server identity, so devices keep working after a restore. StartOS encrypts backups.
 - **How do I rotate secrets?** **Rotate Admin UI Password**; **Expire All API Keys**; for the DNS credential, enter a new one in **Certificate Mode**.
