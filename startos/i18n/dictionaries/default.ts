@@ -199,6 +199,9 @@ const dict = {
   'Settings per provider: ${list}': 217,
   'This stores DNS-provider credentials on this server. Use a token limited to the MagicDNS base domain’s zone if your provider allows it. The base domain must be a public domain you control.': 218,
   'e.g. api_token. See the list in the provider field.': 219,
+  'DNS Zone': 220,
+  'The DNS zone must be the MagicDNS base domain or a parent of it, e.g. example.com for ts.example.com.': 221,
+  'The domain as your DNS provider knows it, when the MagicDNS base domain is below it, e.g. example.com for ts.example.com. Empty: the base domain.': 222,
 } as const
 
 /**

@@ -22,6 +22,7 @@ const nodeCerts = z.looseObject({
   enabled: z.boolean().catch(false),
   provider: z.string().nullable().catch(null),
   settings: z.array(z.string()).catch([]),
+  zone: z.string().nullable().catch(null),
   /** Bumped on every save, so Headscale rereads rotated credentials. */
   rev: z.number().catch(0),
 })

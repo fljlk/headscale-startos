@@ -105,6 +105,16 @@ export function isPublicBaseDomain(value: string): boolean {
 }
 
 /**
+ * True when `zone` is a domain that equals `baseDomain` or is a parent of it,
+ * as Headscale requires of `dns.certificates.zone`.
+ */
+export function zoneContains(zone: string, baseDomain: string): boolean {
+  return (
+    isDomain(zone) && (baseDomain === zone || baseDomain.endsWith(`.${zone}`))
+  )
+}
+
+/**
  * Durations accepted by Headscale for key and node expiry, e.g. 30m, 1h, 90d.
  * `allowZero` admits "0" (never expire), used for node key expiry.
  */

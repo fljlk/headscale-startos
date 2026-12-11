@@ -1,8 +1,9 @@
-# Upstream Headscale, built unmodified from a pinned commit of its main branch
-# (ADR 0013): no release image has node certificates (dns.certificates) yet.
-# Same build as upstream's ko image: a static binary at /ko-app/headscale on
-# distroless base-debian13, user 0. Base images pinned by multi-arch index
-# digest (ADR 0006). Bump via UPDATING.md.
+# Upstream Headscale, built from a pinned commit of its main branch (ADR 0013):
+# no release image has node certificates (dns.certificates) yet. One patch on
+# top, headscale-desec.patch: the deSEC DNS provider (libdns/desec), which
+# upstream lacks. Same build as upstream's ko image: a static binary at
+# /ko-app/headscale on distroless base-debian13, user 0. Base images pinned by
+# multi-arch index digest (ADR 0006). Bump via UPDATING.md.
 ARG HEADSCALE_COMMIT=fbb8d7ff1553bed7be2bb285fad42ac910f6b83c
 
 # Cross-compiles on the build host: no emulation for the arm64 image.
@@ -11,11 +12,13 @@ ARG HEADSCALE_COMMIT
 ARG TARGETARCH
 ENV GOTOOLCHAIN=local CGO_ENABLED=0
 WORKDIR /src
+COPY images/headscale-desec.patch /tmp/
 RUN git init -q . \
  && git remote add origin https://github.com/juanfont/headscale.git \
  && git fetch -q --depth 1 origin "$HEADSCALE_COMMIT" \
  && git checkout -q FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "$HEADSCALE_COMMIT"
+ && test "$(git rev-parse HEAD)" = "$HEADSCALE_COMMIT" \
+ && git apply /tmp/headscale-desec.patch
 # The .git folder stays: Go stamps the commit into `headscale version`.
 RUN GOOS=linux GOARCH=$TARGETARCH go build -mod=readonly -trimpath -o /out/headscale ./cmd/headscale
 

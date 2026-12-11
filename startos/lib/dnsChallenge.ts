@@ -8,10 +8,12 @@
  * Headscale's providers and their settings (configuration reference,
  * `dns.challenge.provider`). Left out: `acmedns`, which needs one registration
  * per node, and `googleclouddns`, which takes a credential file path, not a
- * value.
+ * value. Added: `desec`, which this package's Headscale build patches in
+ * (images/headscale-desec.patch, ADR 0013).
  */
 export const CHALLENGE_PROVIDERS = {
   cloudflare: ['api_token', 'zone_token'],
+  desec: ['token'],
   digitalocean: ['auth_token'],
   gigahost: ['api_key'],
   hetzner: ['api_token'],

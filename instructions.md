@@ -49,7 +49,7 @@ Traffic between your devices is encrypted by the tailnet itself, so HTTP mode is
 **HTTPS on the tailnet.** Some apps, such as password managers, refuse plain HTTP. Devices can get real certificates for their tailnet names:
 
 1. **Use a public domain you control for MagicDNS.** In **DNS Settings**, set the base domain to a name under your domain, for example `ts.example.com`. It must not be your server's public address or a parent of it. Device names move under it, for example `startos.ts.example.com`.
-2. **Turn on Node Certificates.** Choose your DNS provider and enter its settings, for example `api_token` for Cloudflare. Use a token limited to that zone if your provider allows it. Headscale restarts.
+2. **Turn on Node Certificates.** Choose your DNS provider and enter its settings, for example `api_token` for Cloudflare or `token` for deSEC. If your provider's zone is your domain rather than the base domain, enter it as **DNS Zone**, for example `example.com` for `ts.example.com`. Use a token limited to that zone if your provider allows it; a deSEC token restricted by policy must allow TXT records named `_acme-challenge.*.ts.example.com`. Headscale restarts.
 3. **Serve with HTTPS.** In **Serve On Tailscale**, choose **HTTPS**. The service is then at `https://startos.ts.example.com:<port>`, with a Let's Encrypt certificate. Its name appears in public certificate logs.
 
 ## Using Headscale

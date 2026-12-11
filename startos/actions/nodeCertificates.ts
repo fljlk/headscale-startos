@@ -7,7 +7,7 @@ import {
   checkSettings,
   isChallengeProvider,
 } from '../lib/dnsChallenge'
-import { isPublicBaseDomain } from '../lib/validate'
+import { isPublicBaseDomain, zoneContains } from '../lib/validate'
 import { sdk } from '../sdk'
 
 const SLOTS = [1, 2, 3, 4] as const
@@ -69,6 +69,14 @@ export const nodeCertificates = sdk.Action.withInput(
         Object.keys(CHALLENGE_PROVIDERS).map((p) => [p, p]),
       ) as Record<keyof typeof CHALLENGE_PROVIDERS, string>,
     }),
+    zone: sdk.Value.text({
+      name: i18n('DNS Zone'),
+      description: i18n(
+        'The domain as your DNS provider knows it, when the MagicDNS base domain is below it, e.g. example.com for ts.example.com. Empty: the base domain.',
+      ),
+      required: false,
+      default: null,
+    }),
     ...settingPair(1),
     ...settingPair(2),
     ...settingPair(3),
@@ -81,6 +89,7 @@ export const nodeCertificates = sdk.Action.withInput(
     nc.settings.forEach((s, i) => (names[`name${i + 1}`] = s))
     return {
       enabled: nc.enabled,
+      zone: nc.zone,
       ...(nc.provider && isChallengeProvider(nc.provider)
         ? { provider: nc.provider }
         : {}),
@@ -94,7 +103,13 @@ export const nodeCertificates = sdk.Action.withInput(
     if (!input.enabled) {
       await clearSettings(current?.settings ?? [])
       await storeJson.merge(effects, {
-        nodeCerts: { enabled: false, provider: null, settings: [], rev },
+        nodeCerts: {
+          enabled: false,
+          provider: null,
+          settings: [],
+          zone: null,
+          rev,
+        },
       })
       return null
     }
@@ -103,6 +118,14 @@ export const nodeCertificates = sdk.Action.withInput(
       throw new Error(
         i18n(
           'Set a public MagicDNS base domain with DNS Settings first, e.g. ts.example.com.',
+        ),
+      )
+    }
+    const zone = input.zone?.trim().toLowerCase() || null
+    if (zone && !zoneContains(zone, baseDomain)) {
+      throw new Error(
+        i18n(
+          'The DNS zone must be the MagicDNS base domain or a parent of it, e.g. example.com for ts.example.com.',
         ),
       )
     }
@@ -146,6 +169,7 @@ export const nodeCertificates = sdk.Action.withInput(
         enabled: true,
         provider: input.provider,
         settings: names,
+        zone,
         rev,
       },
     })

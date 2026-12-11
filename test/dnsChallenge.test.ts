@@ -8,6 +8,7 @@ import {
 
 test('providers: only the ones that take plain values', () => {
   assert.ok(isChallengeProvider('cloudflare'))
+  assert.ok(isChallengeProvider('desec'))
   assert.ok(!isChallengeProvider('acmedns'))
   assert.ok(!isChallengeProvider('googleclouddns'))
   assert.ok(!isChallengeProvider('toString'))

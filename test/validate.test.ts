@@ -6,6 +6,7 @@ import {
   isDomain,
   isDuration,
   isPublicBaseDomain,
+  zoneContains,
   validateBaseDomain,
   validateServerUrl,
   wildcardZoneOf,
@@ -110,4 +111,12 @@ test('isPublicBaseDomain: node certificates need a public, lowercase domain', ()
   assert.ok(!isPublicBaseDomain('box.local'))
   assert.ok(!isPublicBaseDomain('Ts.Example.com'))
   assert.ok(!isPublicBaseDomain('example'))
+})
+
+test('zoneContains: the zone is the base domain or a parent of it', () => {
+  assert.ok(zoneContains('example.com', 'ts.example.com'))
+  assert.ok(zoneContains('ts.example.com', 'ts.example.com'))
+  assert.ok(!zoneContains('other.com', 'ts.example.com'))
+  assert.ok(!zoneContains('ample.com', 'ts.example.com'))
+  assert.ok(!zoneContains('a.ts.example.com', 'ts.example.com'))
 })

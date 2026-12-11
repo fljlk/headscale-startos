@@ -17,7 +17,13 @@ export const manifest = setupManifest({
   volumes: ['main', 'startos'],
   images: {
     headscale: {
-      source: { dockerBuild: { dockerfile: './images/headscale.Dockerfile' } },
+      // workdir: the build context is the repository root, for the patch.
+      source: {
+        dockerBuild: {
+          dockerfile: './images/headscale.Dockerfile',
+          workdir: '.',
+        },
+      },
       arch: ['x86_64', 'aarch64'],
     },
     lego: {

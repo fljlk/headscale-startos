@@ -32,6 +32,8 @@ export type NodeCerts = {
   provider: ChallengeProvider
   /** Names of the settings stored under PATHS.dnsChallenge, never values. */
   settings: string[]
+  /** The zone at the DNS provider, when the base domain is below its apex. */
+  zone: string | null
 }
 
 export type Settings = {
@@ -107,7 +109,10 @@ export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
       extra_records: [],
       // Nodes run ACME themselves; Headscale only writes their DNS-01 TXT
       // records, in the zone of base_domain.
-      certificates: { enabled: s.nodeCerts !== null },
+      certificates: {
+        enabled: s.nodeCerts !== null,
+        zone: s.nodeCerts?.zone ?? '',
+      },
       challenge: {
         provider: s.nodeCerts ? providerConfig(s.nodeCerts) : {},
       },

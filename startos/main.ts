@@ -105,7 +105,7 @@ export const main = sdk.setupMain(async ({ effects }) =>
     const nc = store.nodeCerts
     const nodeCerts =
       nc.enabled && nc.provider && isChallengeProvider(nc.provider)
-        ? { provider: nc.provider, settings: nc.settings }
+        ? { provider: nc.provider, settings: nc.settings, zone: nc.zone }
         : null
     if (nodeCerts && !isPublicBaseDomain(store.dns.baseDomain)) {
       throw new Error(

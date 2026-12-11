@@ -1,0 +1,46 @@
+diff --git a/go.mod b/go.mod
+index dec3c238..d8a0d6ef 100644
+--- a/go.mod
++++ b/go.mod
+@@ -33,6 +33,7 @@ require (
+ 	github.com/letsencrypt/pebble/v2 v2.10.3
+ 	github.com/libdns/acmedns v0.5.0
+ 	github.com/libdns/cloudflare v0.2.2
++	github.com/libdns/desec v1.1.1
+ 	github.com/libdns/digitalocean v0.0.0-20250606071607-dfa7af5c2e31
+ 	github.com/libdns/googleclouddns v1.2.0
+ 	github.com/libdns/hetzner/v2 v2.0.1
+diff --git a/go.sum b/go.sum
+index 4c3ecd44..5a57d58e 100644
+--- a/go.sum
++++ b/go.sum
+@@ -397,6 +397,8 @@ github.com/libdns/acmedns v0.5.0 h1:5pRtmUj4Lb/QkNJSl1xgOGBUJTWW7RjpNaIhjpDXjPE=
+ github.com/libdns/acmedns v0.5.0/go.mod h1:X7UAFP1Ep9NpTwWpVlrZzJLR7epynAy0wrIxSPFgKjQ=
+ github.com/libdns/cloudflare v0.2.2 h1:XWHv+C1dDcApqazlh08Q6pjytYLgR2a+Y3xrXFu0vsI=
+ github.com/libdns/cloudflare v0.2.2/go.mod h1:w9uTmRCDlAoafAsTPnn2nJ0XHK/eaUMh86DUk8BWi60=
++github.com/libdns/desec v1.1.1 h1:1YLIxwfAw36PnZ7rYwvTI4pNgT+AFtICjwA45BQ3rug=
++github.com/libdns/desec v1.1.1/go.mod h1:sv+156kKcvdEsPOlvYjZQw92DPTJmydFCI7hcE46MgQ=
+ github.com/libdns/digitalocean v0.0.0-20250606071607-dfa7af5c2e31 h1:raIuvxYVJtZ60hREOOL3MS2AS3xA0W2G3grPQ4rGTeo=
+ github.com/libdns/digitalocean v0.0.0-20250606071607-dfa7af5c2e31/go.mod h1:hde/tjNiPFe1lLaf2TtaCAYgJ9j/SGLhaQMpgZlF6e0=
+ github.com/libdns/googleclouddns v1.2.0 h1:6K333FYwKkiOuq0Rpe5XVyUkgNoY3X7RgKqVMFEtaEs=
+diff --git a/hscontrol/dns/provider.go b/hscontrol/dns/provider.go
+index b7fe11fb..ce244a4d 100644
+--- a/hscontrol/dns/provider.go
++++ b/hscontrol/dns/provider.go
+@@ -18,6 +18,7 @@ import (
+ 	gigahost "github.com/kradalby/libdns-gigahost"
+ 	"github.com/libdns/acmedns"
+ 	"github.com/libdns/cloudflare"
++	"github.com/libdns/desec"
+ 	"github.com/libdns/digitalocean"
+ 	"github.com/libdns/googleclouddns"
+ 	"github.com/libdns/hetzner/v2"
+@@ -68,6 +69,8 @@ var providers = map[string]struct {
+ 	"acmedns": {build: func() Provider { return &acmeDNS{served: make(map[string][2]acmeDNSValue)} }},
+ 	// api_token authenticates writes; zone_token only zone lookups.
+ 	"cloudflare": {build: func() Provider { return new(cloudflare.Provider) }, required: []string{"api_token"}},
++	// A basic token from desec.io/tokens; deSEC limits a token to chosen domains.
++	"desec": {build: func() Provider { return new(desec.Provider) }, required: []string{"token"}},
+ 	// Deletes by the record ID AppendRecords returned.
+ 	"digitalocean":   {build: func() Provider { return new(digitalocean.Provider) }, required: []string{"auth_token"}},
+ 	"gigahost":       {build: func() Provider { return new(gigahost.Provider) }, required: []string{"api_key"}},

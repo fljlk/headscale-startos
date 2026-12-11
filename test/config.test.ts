@@ -70,7 +70,7 @@ test('no key that Headscale 0.30 removed', () => {
 
 test('node certificates: off by default, no provider', () => {
   const c = buildHeadscaleConfig(base) as Record<string, any>
-  assert.deepEqual(c.dns.certificates, { enabled: false })
+  assert.deepEqual(c.dns.certificates, { enabled: false, zone: '' })
   assert.deepEqual(c.dns.challenge.provider, {})
 })
 
@@ -78,16 +78,20 @@ test('node certificates: every provider setting is read from its file', () => {
   const c = buildHeadscaleConfig({
     ...base,
     baseDomain: 'ts.example.com',
-    nodeCerts: { provider: 'ovh', settings: ['endpoint', 'consumer_key'] },
+    nodeCerts: {
+      provider: 'ovh',
+      settings: ['endpoint', 'consumer_key'],
+      zone: null,
+    },
   }) as Record<string, any>
-  assert.deepEqual(c.dns.certificates, { enabled: true })
+  assert.deepEqual(c.dns.certificates, { enabled: true, zone: '' })
   assert.deepEqual(c.dns.challenge.provider, {
     name: 'ovh',
     endpoint: `file:${PATHS.dnsChallenge}/endpoint`,
     consumer_key: `file:${PATHS.dnsChallenge}/consumer_key`,
   })
   assert.deepEqual(
-    providerConfig({ provider: 'hetzner', settings: [] }, '/x'),
+    providerConfig({ provider: 'hetzner', settings: [], zone: null }, '/x'),
     { name: 'hetzner' },
   )
 })
@@ -136,4 +140,17 @@ test('Headplane talks to Headscale on loopback, or via the public URL in wildcar
 test('seeded policy is not allow-all (S1)', () => {
   assert.match(DEFAULT_POLICY, /"dst": \["autogroup:self"\]/)
   assert.doesNotMatch(DEFAULT_POLICY, /"dst": \["\*"\]/)
+})
+
+test('node certificates: the provider zone above the base domain (deSEC)', () => {
+  const c = buildHeadscaleConfig({
+    ...base,
+    baseDomain: 'ts.example.com',
+    nodeCerts: { provider: 'desec', settings: ['token'], zone: 'example.com' },
+  }) as Record<string, any>
+  assert.deepEqual(c.dns.certificates, { enabled: true, zone: 'example.com' })
+  assert.deepEqual(c.dns.challenge.provider, {
+    name: 'desec',
+    token: `file:${PATHS.dnsChallenge}/token`,
+  })
 })

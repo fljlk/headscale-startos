@@ -32,7 +32,7 @@ The icon is Headscale's [dots logo](https://github.com/juanfont/headscale/blob/m
 
 ## Image and Container Runtime
 
-Three upstream images, unmodified, for x86_64 and aarch64, each pinned by digest in `images/*.Dockerfile` ([ADR 0006](docs/adr/0006-image-pinning.md)). Headscale is built from a pinned commit of its main branch, ahead of its next release, for node certificates ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)): the same build as upstream's image.
+Three upstream images, unmodified, for x86_64 and aarch64, each pinned by digest in `images/*.Dockerfile` ([ADR 0006](docs/adr/0006-image-pinning.md)). Headscale is built from a pinned commit of its main branch, ahead of its next release, for node certificates ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)): the same build as upstream's image, plus one patch adding the deSEC DNS provider.
 
 | Subcontainer | Image | Runs as | Mounts | Purpose |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ A settings change restarts only the daemons it affects: rotating the admin UI pa
 | DNS Settings (`dns-settings`) | MagicDNS domain, forced resolvers: `store.json` → `config.yaml` | Forcing resolvers sends every device's DNS to them |
 | Device Key Expiry (`node-expiry`) | Periodic re-login: `store.json` → `config.yaml` | Headless devices drop off when their key expires; tagged devices are exempt |
 | Certificate Mode (`certificate-mode`) | StartOS certificate or wildcard: `store.json`; `provider.env` | Up to three credential name/value pairs, values masked and never shown back; blank keeps the current ones. Switching back to the StartOS certificate erases the stored credentials. Switching re-binds `control` |
-| Node Certificates (`node-certificates`) | `dns.certificates` and the DNS provider: `store.json`; `/data/dnschallenge/` | Needs a public MagicDNS base domain you control. Up to four setting name/value pairs, values masked and never shown back; blank keeps the current ones for the same provider. Turning it off erases the stored settings. Restarts Headscale |
+| Node Certificates (`node-certificates`) | `dns.certificates` and the DNS provider: `store.json`; `/data/dnschallenge/` | Needs a public MagicDNS base domain you control. An optional DNS zone, the base domain or a parent of it, for providers whose zone is above the base domain. Up to four setting name/value pairs, values masked and never shown back; blank keeps the current ones for the same provider. Turning it off erases the stored settings. Restarts Headscale |
 | Certificate Status (`certificate-status`) | Nothing | Read-only, wildcard mode: expiry and the CAA record. The CAA record names the production account and is offered only once production is selected |
 | Enable / Disable Admin UI (`toggle-admin-ui`) | `store.json` | Re-binds `admin-ui` |
 | Show / Rotate Admin UI Password | The StartOS gate credential | Rotating invalidates the old password at once |

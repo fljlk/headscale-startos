@@ -198,6 +198,9 @@ export default {
     217: 'Ajustes por proveedor: ${list}',
     218: 'Esto guarda credenciales del proveedor DNS en este servidor. Use un token limitado a la zona del dominio base MagicDNS si su proveedor lo permite. El dominio base debe ser un dominio público que usted controle.',
     219: 'p. ej. api_token. Consulte la lista en el campo del proveedor.',
+    220: 'Zona DNS',
+    221: 'La zona DNS debe ser el dominio base MagicDNS o un dominio superior, p. ej. example.com para ts.example.com.',
+    222: 'El dominio tal como lo conoce su proveedor DNS, cuando el dominio base MagicDNS está por debajo, p. ej. example.com para ts.example.com. Vacío: el dominio base.',
   },
   de_DE: {
     4: '${count} Schlüssel abgelaufen.',
@@ -396,6 +399,9 @@ export default {
     217: 'Einstellungen je Anbieter: ${list}',
     218: 'Dadurch werden Zugangsdaten des DNS-Anbieters auf diesem Server gespeichert. Verwenden Sie ein auf die Zone der MagicDNS-Basisdomain beschränktes Token, wenn Ihr Anbieter dies erlaubt. Die Basisdomain muss eine öffentliche Domain sein, die Sie kontrollieren.',
     219: 'z. B. api_token. Siehe die Liste im Feld des Anbieters.',
+    220: 'DNS-Zone',
+    221: 'Die DNS-Zone muss die MagicDNS-Basisdomain oder eine übergeordnete Domain sein, z. B. example.com für ts.example.com.',
+    222: 'Die Domain, wie Ihr DNS-Anbieter sie kennt, wenn die MagicDNS-Basisdomain darunter liegt, z. B. example.com für ts.example.com. Leer: die Basisdomain.',
   },
   pl_PL: {
     4: 'Wygasłe klucze: ${count}.',
@@ -594,6 +600,9 @@ export default {
     217: 'Ustawienia według dostawcy: ${list}',
     218: 'Na tym serwerze zostaną zapisane poświadczenia dostawcy DNS. Jeśli dostawca na to pozwala, użyj tokenu ograniczonego do strefy domeny bazowej MagicDNS. Domena bazowa musi być publiczną domeną, którą kontrolujesz.',
     219: 'np. api_token. Zobacz listę w polu dostawcy.',
+    220: 'Strefa DNS',
+    221: 'Strefa DNS musi być domeną bazową MagicDNS lub domeną nadrzędną, np. example.com dla ts.example.com.',
+    222: 'Domena w postaci znanej dostawcy DNS, gdy domena bazowa MagicDNS leży pod nią, np. example.com dla ts.example.com. Puste: domena bazowa.',
   },
   fr_FR: {
     4: '${count} clé(s) expirée(s).',
@@ -792,5 +801,8 @@ export default {
     217: 'Paramètres par fournisseur : ${list}',
     218: 'Cela enregistre les identifiants du fournisseur DNS sur ce serveur. Utilisez un jeton limité à la zone du domaine de base MagicDNS si votre fournisseur le permet. Le domaine de base doit être un domaine public que vous contrôlez.',
     219: 'par ex. api_token. Voir la liste dans le champ du fournisseur.',
+    220: 'Zone DNS',
+    221: 'La zone DNS doit être le domaine de base MagicDNS ou un domaine parent, par ex. example.com pour ts.example.com.',
+    222: 'Le domaine tel que votre fournisseur DNS le connaît, quand le domaine de base MagicDNS est en dessous, par ex. example.com pour ts.example.com. Vide : le domaine de base.',
   },
 } satisfies Record<string, LangDict>
