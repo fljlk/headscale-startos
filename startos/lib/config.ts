@@ -114,6 +114,9 @@ export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
         zone: s.nodeCerts?.zone ?? '',
       },
       challenge: {
+        // The container cannot query outside nameservers, so Headscale's
+        // propagation check could never pass; skip it (as lego waits instead).
+        propagation_timeout: '0s',
         provider: s.nodeCerts ? providerConfig(s.nodeCerts) : {},
       },
     },

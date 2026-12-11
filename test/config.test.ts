@@ -72,6 +72,7 @@ test('node certificates: off by default, no provider', () => {
   const c = buildHeadscaleConfig(base) as Record<string, any>
   assert.deepEqual(c.dns.certificates, { enabled: false, zone: '' })
   assert.deepEqual(c.dns.challenge.provider, {})
+  assert.equal(c.dns.challenge.propagation_timeout, '0s')
 })
 
 test('node certificates: every provider setting is read from its file', () => {
