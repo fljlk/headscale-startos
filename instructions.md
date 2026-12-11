@@ -41,10 +41,16 @@ Your existing Tailscale account stays in the app as another account, so you can 
 ## Reaching your StartOS services over the tailnet
 
 1. **Log the server in.** In the **Tailscale** service: **Log Out**, then **Sign In with Auth Key**, with a new auth key and your primary URL in **Login Server**. Use the **same user** as your devices: the default policy only lets a user's devices reach each other.
-2. **Serve a service.** On any service's interface page, use **Serve On Tailscale**. Choose **HTTP** or **TCP** mode (HTTPS doesn't work with Headscale yet) and a different port for each service: the server has one tailnet name, so services are told apart by port. Your devices then reach it at that name and port, for example `http://startos.tailnet.internal:8081`.
+2. **Serve a service.** On any service's interface page, use **Serve On Tailscale**. Choose **HTTP** or **TCP** mode, or **HTTPS** once node certificates are on (below), and a different port for each service: the server has one tailnet name, so services are told apart by port. Your devices then reach it at that name and port, for example `http://startos.tailnet.internal:8081`.
 3. **To go back to Tailscale:** in the Tailscale service, **Log Out**, then **Sign In** with **Login Server** left blank.
 
 Traffic between your devices is encrypted by the tailnet itself, so HTTP mode is not sent in clear.
+
+**HTTPS on the tailnet.** Some apps, such as password managers, refuse plain HTTP. Devices can get real certificates for their tailnet names:
+
+1. **Use a public domain you control for MagicDNS.** In **DNS Settings**, set the base domain to a name under your domain, for example `ts.example.com`. It must not be your server's public address or a parent of it. Device names move under it, for example `startos.ts.example.com`.
+2. **Turn on Node Certificates.** Choose your DNS provider and enter its settings, for example `api_token` for Cloudflare. Use a token limited to that zone if your provider allows it. Headscale restarts.
+3. **Serve with HTTPS.** In **Serve On Tailscale**, choose **HTTPS**. The service is then at `https://startos.ts.example.com:<port>`, with a Let's Encrypt certificate. Its name appears in public certificate logs.
 
 ## Using Headscale
 
@@ -65,4 +71,4 @@ Traffic between your devices is encrypted by the tailnet itself, so HTTP mode is
 - **Can I change the public address later?** Yes, with **Set Primary URL**, but every device must log in again.
 - **After reinstalling, Headscale waits for Set Primary URL.** Uninstalling removes the **Control Server**'s public domain, even when the data is kept. Add it again (in wildcard mode, as **Self signed**, not Let's Encrypt), then run **Set Primary URL** if it's still asked for. Devices reconnect on their own.
 - **What's in a backup?** Everything, including the server identity, so devices keep working after a restore. StartOS encrypts backups.
-- **How do I rotate secrets?** **Rotate Admin UI Password**; **Expire All API Keys**; for the DNS credential, enter a new one in **Certificate Mode**.
+- **How do I rotate secrets?** **Rotate Admin UI Password**; **Expire All API Keys**; for the DNS credential, enter a new one in **Certificate Mode** or **Node Certificates**.

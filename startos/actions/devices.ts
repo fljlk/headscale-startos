@@ -53,7 +53,7 @@ export const createAuthKey = sdk.Action.withInput(
     tags: sdk.Value.text({
       name: i18n('Tags'),
       description: i18n(
-        'Optional, comma-separated, e.g. tag:server. Tags must be defined in the access policy.',
+        'Optional, comma-separated, e.g. tag:server. Tags must be defined in the access policy. A tagged device belongs to its tags, not to the user.',
       ),
       required: false,
       default: null,
@@ -70,19 +70,21 @@ export const createAuthKey = sdk.Action.withInput(
         throw new Error(i18n('Invalid tag: ${tag}', { tag: t }))
     }
     const key = await withHeadscaleCli(effects, async (cli) => {
+      // A key, and the devices that join with it, belong to a user or to tags,
+      // never both: with tags, the user only has to exist.
       const id = await userIdByName(cli, input.user)
       if (!id) throw new Error(i18n('No user with that name.'))
+      const owner = tags.length ? tags.join(',') : id
       const args = [
-        'preauthkeys',
+        'auth',
+        'keys',
         'create',
-        '--user',
-        id,
-        '--expiration',
+        owner,
+        '--expiry',
         input.expiration,
       ]
       if (input.reusable) args.push('--reusable')
       if (input.ephemeral) args.push('--ephemeral')
-      if (tags.length) args.push('--tags', tags.join(','))
       const out = await cli.json<{ key?: string }>(...args)
       if (!out.key) throw new Error(i18n('Headscale returned no key.'))
       return out.key
@@ -126,14 +128,7 @@ export const registerDevice = sdk.Action.withInput(
   async () => null,
   async ({ effects, input }) => {
     await withHeadscaleCli(effects, (cli) =>
-      cli.run(
-        'auth',
-        'register',
-        '--auth-id',
-        input.authId.trim(),
-        '--user',
-        input.user,
-      ),
+      cli.run('auth', 'register', input.authId.trim(), input.user),
     )
     return null
   },
@@ -162,16 +157,16 @@ export const listNodes = sdk.Action.withoutInput(
       group(
         nodes.map((n) =>
           single(
-            `#${n.id} ${n.given_name || n.name}`,
+            `#${n.id} ${n.name}`,
             [
-              n.user?.name,
-              (n.ip_addresses ?? []).join(', '),
-              n.online ? i18n('online') : i18n('offline'),
-              n.available_routes?.length
+              n.owner?.user?.loginName ?? n.owner?.tags?.join(', '),
+              (n.addresses ?? []).join(', '),
+              n.connectedToControl ? i18n('online') : i18n('offline'),
+              n.advertisedRoutes?.length
                 ? i18n('routes: ${routes}', {
-                    routes: n.available_routes
+                    routes: n.advertisedRoutes
                       .map((r) =>
-                        n.approved_routes?.includes(r)
+                        n.enabledRoutes?.includes(r)
                           ? r
                           : i18n('${route} (pending)', { route: r }),
                       )
@@ -227,7 +222,7 @@ export const renameNode = sdk.Action.withInput(
   async () => null,
   async ({ effects, input }) => {
     await withHeadscaleCli(effects, (cli) =>
-      cli.run('nodes', 'rename', '--identifier', input.id, input.name),
+      cli.run('nodes', 'set', input.id, '--name', input.name),
     )
     return null
   },
@@ -249,7 +244,7 @@ export const expireNode = sdk.Action.withInput(
   async () => null,
   async ({ effects, input }) => {
     await withHeadscaleCli(effects, (cli) =>
-      cli.run('nodes', 'expire', '--identifier', input.id),
+      cli.run('nodes', 'expire', input.id),
     )
     return null
   },
@@ -271,7 +266,7 @@ export const deleteNode = sdk.Action.withInput(
   async () => null,
   async ({ effects, input }) => {
     await withHeadscaleCli(effects, (cli) =>
-      cli.run('nodes', 'delete', '--identifier', input.id, '--force'),
+      cli.run('nodes', 'delete', input.id, '--force'),
     )
     return null
   },
@@ -314,14 +309,9 @@ export const approveRoutes = sdk.Action.withInput(
       }
     }
     await withHeadscaleCli(effects, (cli) =>
-      cli.run(
-        'nodes',
-        'approve-routes',
-        '--identifier',
-        input.id,
-        '--routes',
-        routes.join(','),
-      ),
+      routes.length
+        ? cli.run('nodes', 'routes', 'set', input.id, routes.join(','))
+        : cli.run('nodes', 'routes', 'clear', input.id),
     )
     return null
   },

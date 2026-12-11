@@ -1,7 +1,7 @@
 {
-  "$comment": "Upstream components this package pins (ADR 0006, 0012). Keep in sync with startos/manifest/index.ts; scripts/upstream-watch.sh compares these against the latest stable releases.",
+  "$comment": "Upstream components this package pins (ADR 0006, 0012). Keep in sync with startos/manifest/index.ts; scripts/upstream-watch.sh compares these against the latest stable releases. Headscale is pinned to a commit of main (ADR 0013): its version is written 0.30.0~alpha.0, so sort -V ranks it after 0.29.x and before the 0.30.0 release.",
   "components": [
-    { "name": "Headscale", "repo": "juanfont/headscale", "version": "0.29.8", "drivesPackageVersion": true },
+    { "name": "Headscale", "repo": "juanfont/headscale", "version": "0.30.0~alpha.0", "drivesPackageVersion": true, "commit": "fbb8d7ff1553bed7be2bb285fad42ac910f6b83c" },
     { "name": "Headplane", "repo": "tale/headplane", "version": "0.8.2", "drivesPackageVersion": false },
     { "name": "lego", "repo": "go-acme/lego", "version": "5.6.0", "drivesPackageVersion": false }
   ]

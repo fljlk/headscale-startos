@@ -17,6 +17,7 @@ import {
   registerDevice,
   renameNode,
 } from './devices'
+import { nodeCertificates } from './nodeCertificates'
 import { dnsSettings, editPolicy, nodeExpiry } from './settings'
 import { createUser, deleteUser, listUsers } from './users'
 
@@ -37,6 +38,7 @@ export const actions = sdk.Actions.of()
   .addAction(nodeExpiry)
   .addAction(certificateMode)
   .addAction(certificateStatus)
+  .addAction(nodeCertificates)
   .addAction(toggleAdminUi)
   .addAction(showUiPassword)
   .addAction(rotateUiPassword)

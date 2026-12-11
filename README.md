@@ -32,22 +32,22 @@ The icon is Headscale's [dots logo](https://github.com/juanfont/headscale/blob/m
 
 ## Image and Container Runtime
 
-Three upstream images, unmodified, for x86_64 and aarch64, each pinned by digest in `images/*.Dockerfile` ([ADR 0006](docs/adr/0006-image-pinning.md)).
+Three upstream images, unmodified, for x86_64 and aarch64, each pinned by digest in `images/*.Dockerfile` ([ADR 0006](docs/adr/0006-image-pinning.md)). Headscale is built from a pinned commit of its main branch, ahead of its next release, for node certificates ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)): the same build as upstream's image.
 
 | Subcontainer | Image | Runs as | Mounts | Purpose |
 |---|---|---|---|---|
-| `headscale` | `headscale/headscale` (distroless) | UID 65532 | `/data/config` (read-only), `/data/headscale`, `/data/run`, plus the certificate folder (read-only) in wildcard mode | `headscale serve`, and `configtest` before it |
+| `headscale` | Headscale built from source (distroless) | UID 65532 | `/data/config` (read-only), `/data/headscale`, `/data/run`, plus the certificate folder (read-only) in wildcard mode and `/data/dnschallenge` (read-only) with node certificates | `headscale serve`, and `headscale check config` before it |
 | `prepare` | `goacme/lego` (Alpine) | root | whole `main` volume | Oneshot at every start: creates folders, sets ownership to 65532 and file modes |
 | `lego` | `goacme/lego` | UID 65532 | `/data/acme` only | Wildcard mode only: issues `*.<zone>` before start, then tries renewal twice a day. After publishing the challenge record it waits a fixed 3 minutes instead of checking it (containers cannot query outside nameservers, and the system resolver caches) |
 | `headplane` | `ghcr.io/tale/headplane` | UID 65532 | `/data/headplane`, plus `config.yaml` read-only | Admin web UI, while enabled |
-| `headscale-cli` | `headscale/headscale` | root | whole `main` volume | Short-lived, per action: runs the `headscale` CLI against the unix socket |
+| `headscale-cli` | Headscale built from source | root | whole `main` volume | Short-lived, per action: runs the `headscale` CLI against the unix socket |
 | `lego-status` | `goacme/lego` | root | `/data/acme` (read-only) | Short-lived: reads the configured CA's ACME account URL for **Certificate Status** |
 
 ## Volume and Data Layout
 
 Two volumes, backed up together:
 
-- **`startos`:** `store.json` only, mounted by no container: primary URL, certificate mode, ACME settings (without credentials), DNS options, device key expiry, admin UI on/off and its gate password. Early builds kept it on `main`; init moves it once.
+- **`startos`:** `store.json` only, mounted by no container: primary URL, certificate mode, ACME settings (without credentials), DNS options, the node-certificate provider and its setting names (without values), device key expiry, admin UI on/off and its gate password. Early builds kept it on `main`; init moves it once.
 - **`main`**, mounted at `/data`:
 
 | Path | Content |
@@ -60,6 +60,7 @@ Two volumes, backed up together:
 | `/data/run/headscale.sock` | CLI socket |
 | `/data/acme/provider.env` | Wildcard mode: DNS-provider credentials (`0600`) |
 | `/data/acme/lego/` | Wildcard mode: lego account and `certificates/wildcard.{crt,key}` |
+| `/data/dnschallenge/` | Node certificates: one `0600` file per DNS-provider setting, read by Headscale as `file:` |
 | `/data/headplane/` | Admin UI: `config.yaml`, `cookie_secret` (`0600`), `data/` |
 
 ## File Models
@@ -67,8 +68,8 @@ Two volumes, backed up together:
 Both `config.yaml` files are regenerated on every start from `store.json`; hand edits do not survive. No StartOS-managed environment variables carry settings (lego reads `provider.env` as an env file).
 
 - **`config/config.yaml`** (YAML): rewritten on every start.
-  - **Fixed keys, re-asserted every time:** listen addresses (control port on all interfaces, gRPC on loopback), socket and database paths, policy mode `file`, log upload off, Headscale's built-in ACME off, and the switches in [SECURITY.md](SECURITY.md#security-defaults).
-  - **User-settable keys, through actions only:** MagicDNS base domain, forced resolvers, device key expiry. The TLS certificate paths follow the certificate mode.
+  - **Fixed keys, re-asserted every time:** listen addresses (control port on all interfaces), socket and database paths, policy mode `file`, log upload off, Headscale's built-in ACME off, and the switches in [SECURITY.md](SECURITY.md#security-defaults).
+  - **User-settable keys, through actions only:** MagicDNS base domain, forced resolvers, device key expiry, node certificates (`dns.certificates`, `dns.challenge.provider`, each setting as `file:<path>`). The TLS certificate paths follow the certificate mode.
 - **`config/policy.hujson`** (HuJSON): seeded once at install with a same-user-only rule. It then belongs to the user and is replaced only by **Edit Access Policy**, after Headscale has accepted it. A hand edit survives, but an invalid file stops Headscale from starting.
 - **`headplane/config.yaml`**: rewritten on every start.
 - **`store.json`**: seeded at install, written only by actions.
@@ -109,14 +110,15 @@ A settings change restarts only the daemons it affects: rotating the admin UI pa
 |---|---|---|
 | Set Primary URL (`set-primary-url`) | `server_url` | A new URL logs every device out |
 | Create User / List Users / Delete User | Headscale users | Delete fails while the user still has devices |
-| Create Auth Key (`create-auth-key`) | An auth key (Headscale: pre-auth key) | Single-use and 1 hour by default. **Shown once, masked**; not stored by the package |
+| Create Auth Key (`create-auth-key`) | An auth key (Headscale: pre-auth key) | Single-use and 1 hour by default. With tags, the key and its devices belong to the tags, not the user. **Shown once, masked**; not stored by the package |
 | Register Device (`register-device`) | Registers a device that used interactive login and shows an auth ID, to a user | An unknown or expired ID fails |
 | List / Rename / Expire / Delete Device | Device records | Expire logs the device out; Delete removes it |
 | Approve Routes (`approve-routes`) | The device's approved routes (subnet routes, exit node), replaced by the list given | Nothing is auto-approved |
-| Edit Access Policy (`edit-policy`) | `policy.hujson` | Checked by `headscale policy check` first; restarts Headscale |
+| Edit Access Policy (`edit-policy`) | `policy.hujson` | Checked by `headscale check policy` first; restarts Headscale |
 | DNS Settings (`dns-settings`) | MagicDNS domain, forced resolvers: `store.json` → `config.yaml` | Forcing resolvers sends every device's DNS to them |
 | Device Key Expiry (`node-expiry`) | Periodic re-login: `store.json` → `config.yaml` | Headless devices drop off when their key expires; tagged devices are exempt |
 | Certificate Mode (`certificate-mode`) | StartOS certificate or wildcard: `store.json`; `provider.env` | Up to three credential name/value pairs, values masked and never shown back; blank keeps the current ones. Switching back to the StartOS certificate erases the stored credentials. Switching re-binds `control` |
+| Node Certificates (`node-certificates`) | `dns.certificates` and the DNS provider: `store.json`; `/data/dnschallenge/` | Needs a public MagicDNS base domain you control. Up to four setting name/value pairs, values masked and never shown back; blank keeps the current ones for the same provider. Turning it off erases the stored settings. Restarts Headscale |
 | Certificate Status (`certificate-status`) | Nothing | Read-only, wildcard mode: expiry and the CAA record. The CAA record names the production account and is offered only once production is selected |
 | Enable / Disable Admin UI (`toggle-admin-ui`) | `store.json` | Re-binds `admin-ui` |
 | Show / Rotate Admin UI Password | The StartOS gate credential | Rotating invalidates the old password at once |
@@ -135,7 +137,7 @@ Both are critical.
 | Check (id) | Probes | Failure means |
 |---|---|---|
 | Address (`address`) | The primary URL against the package's rules: `https`, port 443, a public domain, no path, no clash with the MagicDNS domain, one label under the zone in wildcard mode | The message names the rule to fix. Headscale is not started until it passes |
-| Control Server (`headscale`) | `headscale health` over the socket (database reachable), 30 s grace period | Headscale is down. A config error stops at the `configtest` step with the reason in the logs |
+| Control Server (`headscale`) | `headscale debug health` over the socket (database reachable), 30 s grace period | Headscale is down. A config error stops at the `configtest` step (`headscale check config`) with the reason in the logs |
 | Certificate (`certificate`) | Days until the wildcard certificate expires | Fails under 14 days and when expired. Usually a DNS-provider credential or delegation problem: check the logs and **Certificate Status**. Also fails when the certificate is from another CA or zone, until a restart replaces it |
 | Admin UI (`headplane`) | Headplane listening on its port | The UI failed to start; the control server is unaffected |
 
@@ -143,7 +145,7 @@ Both are critical.
 
 Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). StartOS stops the service first, so the SQLite files are consistent.
 
-- **Contents:** the database, the Noise key (devices keep working after a restore), the policy, settings, the lego account and certificate, the DNS-provider credentials and Headplane's state. Sensitivity: [SECURITY.md](SECURITY.md#sensitive-material-on-the-server).
+- **Contents:** the database, the Noise key (devices keep working after a restore), the policy, settings, the lego account and certificate, the DNS-provider credentials (both modes) and Headplane's state. Sensitivity: [SECURITY.md](SECURITY.md#sensitive-material-on-the-server).
 - **After a restore:** configs are regenerated on start, and an expired wildcard certificate is renewed before Headscale starts.
 
 ## Limitations and Differences
@@ -151,11 +153,12 @@ Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). StartOS stop
 1. **Address:** only a public `https://` domain on port 443 (see the **Address** check).
 2. **Features turned off:** remote gRPC, metrics/debug endpoints, embedded DERP/STUN, and Headscale's own update check ([SECURITY.md](SECURITY.md#security-defaults)). Devices use Tailscale's public DERP map; updates arrive as StartOS package updates.
 3. **Database and login:** SQLite only, no PostgreSQL. OIDC login is not configurable.
-4. **Upgrades:** one Headscale minor version at a time ([ADR 0007](docs/adr/0007-upgrade-one-minor-at-a-time.md)).
+4. **Upgrades:** one Headscale minor version at a time ([ADR 0007](docs/adr/0007-upgrade-one-minor-at-a-time.md)). This build runs an unreleased Headscale: its database migration cannot be undone, so going back means restoring a backup ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)).
 5. **Policy editing in the admin UI:** may be refused because the policy is file-based. Use **Edit Access Policy**.
 6. **Wildcard mode, other addresses:** the certificate is valid for the public name only, so LAN and `.local` addresses of `control` show a certificate warning (Tailscale clients don't use them).
 7. **Admin UI over plain HTTP,** such as a Tor `.onion`: the login session is not kept. Use the HTTPS addresses (password exposure: [SECURITY.md](SECURITY.md#residual-risks)).
-8. **Tailnet HTTPS:** Headscale can't yet issue tailnet certificates, so the Tailscale service's HTTPS serve mode fails; HTTP and TCP modes work. Each tailnet device has one name, so served services differ by port.
+8. **Tailnet HTTPS:** needs **Node Certificates**, a public MagicDNS base domain and one of Headscale's DNS providers; without them the Tailscale service's HTTPS serve mode fails, while HTTP and TCP modes work. Each tailnet device has one name, so served services differ by port.
+9. **Admin UI device details:** Headplane shows device versions as unknown with this Headscale, which no longer sends them to peers.
 
 ---
 
@@ -163,7 +166,7 @@ Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). StartOS stop
 
 ```yaml
 package_id: headscale
-image: headscale/headscale
+image: headscale (built from a pinned commit of juanfont/headscale main)
 architectures: [x86_64, aarch64]
 subcontainers: [headscale, prepare, lego, headplane, headscale-cli, lego-status]
 volumes:

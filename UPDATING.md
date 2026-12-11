@@ -8,6 +8,14 @@ Upstream is **Headscale**, the official `headscale/headscale` image. Two compani
 - **`test/docker/*.sh`.** Per-arch (linux/amd64) digests for the Docker harness (step 4).
 - **`startos/versions/current.ts`.** The package version.
 
+## Headscale from a pinned commit (until 0.30.0)
+
+Headscale is built from a commit of its main branch ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)), not pulled as a release image.
+
+- **Bump the commit:** set `HEADSCALE_COMMIT` in `images/headscale.Dockerfile` and `commit` in `upstream.json`. Read Headscale's `CHANGELOG.md` between the two commits for the config, CLI and database, as for a minor upgrade (step 3 below). Then build that commit and run `headscale check config` on a config from `startos/lib/config.ts` and `headscale check policy` on the seeded policy. Raise the revision in `startos/versions/current.ts`, or the prerelease (`0.30.0-alpha.1`) when the database changed.
+- **Bump the build images:** the Go and distroless digests in the same Dockerfile, with `crane digest <image>:<tag>`. The Go version must cover the `go` line of Headscale's `go.mod`.
+- **When 0.30.0 is released:** go back to a one-line `FROM headscale/headscale:<version>@sha256:<index digest>` and follow the steps below; the version becomes `0.30.0:0`.
+
 ## Determining the upstream version
 
 For Headscale, read the tag list rather than the "Latest" badge, and skip prereleases:

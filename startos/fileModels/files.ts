@@ -35,6 +35,16 @@ export const providerEnv = FileHelper.string({
   subpath: '/acme/provider.env',
 })
 
+/**
+ * One setting of the node-certificate DNS provider, read by Headscale as
+ * `file:` (ADR 0013). Mode 0600 is enforced at start.
+ */
+export const dnsChallengeSetting = (name: string) =>
+  FileHelper.string({
+    base: sdk.volumes.main,
+    subpath: `/dnschallenge/${name}`,
+  })
+
 /** Headplane session-encryption secret. Mode 0600 is enforced at start. */
 export const cookieSecret = FileHelper.string({
   base: sdk.volumes.main,

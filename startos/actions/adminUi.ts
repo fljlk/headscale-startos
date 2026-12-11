@@ -110,7 +110,7 @@ export const createUiLoginKey = sdk.Action.withoutInput(
   async ({ effects }) => {
     const key = (
       await withHeadscaleCli(effects, (cli) =>
-        cli.run('apikeys', 'create', '--expiration', '30d'),
+        cli.run('api', 'keys', 'create', '--expiry', '30d'),
       )
     ).trim()
     if (!key) throw new Error(i18n('Headscale returned no key.'))
@@ -139,12 +139,11 @@ export const expireUiKeys = sdk.Action.withoutInput(
   async ({ effects }) => {
     const count = await withHeadscaleCli(effects, async (cli) => {
       const keys =
-        (await cli.json<{ id: string | number; expiration?: unknown }[] | null>(
-          'apikeys',
-          'list',
-        )) ?? []
+        (await cli.json<{ prefix: string }[] | null>('api', 'keys', 'list')) ??
+        []
+      // Deleting an API key revokes it; the list holds no revoked key.
       for (const k of keys)
-        await cli.run('apikeys', 'expire', '--id', String(k.id))
+        await cli.run('api', 'keys', 'delete', k.prefix, '--force')
       return keys.length
     })
     return result(

@@ -11,6 +11,7 @@ import {
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { buildHeadplaneConfig, buildHeadscaleConfig } from './lib/config'
+import { isChallengeProvider } from './lib/dnsChallenge'
 import {
   ACME_DIRECTORIES,
   certIsStale,
@@ -20,6 +21,7 @@ import {
 } from './lib/lego'
 import {
   canonicalServerUrl,
+  isPublicBaseDomain,
   validateServerUrl,
   wildcardZoneOf,
   type UrlProblem,
@@ -100,6 +102,18 @@ export const main = sdk.setupMain(async ({ effects }) =>
     }
 
     const serverUrl = canonicalServerUrl(selected)
+    const nc = store.nodeCerts
+    const nodeCerts =
+      nc.enabled && nc.provider && isChallengeProvider(nc.provider)
+        ? { provider: nc.provider, settings: nc.settings }
+        : null
+    if (nodeCerts && !isPublicBaseDomain(store.dns.baseDomain)) {
+      throw new Error(
+        i18n(
+          'Node certificates need a public MagicDNS base domain. Change it with DNS Settings, or turn Node Certificates off.',
+        ),
+      )
+    }
     const hsConfig = buildHeadscaleConfig({
       serverUrl,
       certMode: store.certMode,
@@ -107,6 +121,7 @@ export const main = sdk.setupMain(async ({ effects }) =>
       overrideLocalDns: store.dns.overrideLocalDns,
       nameservers: store.dns.nameservers,
       nodeExpiry: store.nodeExpiry,
+      nodeCerts,
     })
     await headscaleConfig.write(effects, hsConfig)
 
@@ -126,6 +141,11 @@ export const main = sdk.setupMain(async ({ effects }) =>
       .mountVolume(volume('config', '/data/config', true))
       .mountVolume(volume('headscale', '/data/headscale', false))
       .mountVolume(volume('run', '/data/run', false))
+    if (nodeCerts) {
+      hsMounts = hsMounts.mountVolume(
+        volume('dnschallenge', PATHS.dnsChallenge, true),
+      )
+    }
     if (wildcard) {
       hsMounts = hsMounts.mountVolume(
         volume(
@@ -158,11 +178,11 @@ export const main = sdk.setupMain(async ({ effects }) =>
     // Runs as root in the Alpine image; the distroless images have no shell.
     const prepare = [
       'set -e',
-      `mkdir -p /data/config /data/headscale /data/run ${PATHS.legoPath} ${PATHS.headplaneData}`,
+      `mkdir -p /data/config /data/headscale /data/run ${PATHS.legoPath} ${PATHS.headplaneData} ${PATHS.dnsChallenge}`,
       // -h: never follow a symlink a service could have planted.
-      `chown -hR ${RUN_UID}:${RUN_UID} /data/headscale /data/run /data/acme /data/headplane`,
-      'chmod 700 /data/headscale /data/acme /data/run',
-      `for f in ${PATHS.providerEnv} ${PATHS.cookieSecret}; do [ -e "$f" ] && chmod 600 "$f" || true; done`,
+      `chown -hR ${RUN_UID}:${RUN_UID} /data/headscale /data/run /data/acme /data/headplane ${PATHS.dnsChallenge}`,
+      `chmod 700 /data/headscale /data/acme /data/run ${PATHS.dnsChallenge}`,
+      `for f in ${PATHS.providerEnv} ${PATHS.cookieSecret} ${PATHS.dnsChallenge}/*; do [ -f "$f" ] && chmod 600 "$f" || true; done`,
       'chmod 755 /data/config && chmod 644 /data/config/*.yaml /data/config/*.hujson 2>/dev/null || true',
     ].join('\n')
 
@@ -292,11 +312,13 @@ export const main = sdk.setupMain(async ({ effects }) =>
 
     // configtest re-runs when the config or certificate changes; Headscale,
     // which requires it, then restarts as its dependent.
-    const hsUses = { hsConfig, certRev }
+    // nodeCertsRev: new provider credentials, with the same setting names,
+    // leave the config unchanged but must still restart Headscale.
+    const hsUses = { hsConfig, certRev, nodeCertsRev: nc.rev }
     d = d
       .addOneshot('configtest' as never, {
         subcontainer: hsSub,
-        exec: { command: headscale('configtest'), user: RUN_UID },
+        exec: { command: headscale('check', 'config'), user: RUN_UID },
         requires: wildcard ? ['prepare', 'acme-issue'] : ['prepare'],
         uses: hsUses,
       })
@@ -308,7 +330,7 @@ export const main = sdk.setupMain(async ({ effects }) =>
           display: i18n('Control Server'),
           gracePeriod: 30_000,
           fn: async (): Promise<HealthCheckResult> => {
-            const res = await hsSub.exec(headscale('health'), {
+            const res = await hsSub.exec(headscale('debug', 'health'), {
               timeout: 5_000,
             })
             return res.exitCode === 0

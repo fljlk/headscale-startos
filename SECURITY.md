@@ -16,7 +16,7 @@ This package departs from upstream defaults where they are weaker. The reasons a
 | # | Upstream default | This package |
 |---|---|---|
 | S1 | No policy means **allow-all** between all nodes | Seeds a same-user-only policy; policy edits are validated before they apply |
-| S2 | gRPC listens on all interfaces | gRPC on loopback only, and only when Headscale serves TLS itself |
+| S2 | gRPC listens on all interfaces | No gRPC: Headscale 0.30 removed it ([ADR 0013](docs/adr/0013-headscale-from-pinned-commit.md)) |
 | S3 | Metrics/debug listener (debug pages admit RFC1918 clients) | Disabled |
 | S4 | Checks GitHub for updates | Disabled; updates arrive through StartOS |
 | S5 | Any `server_url`, including `http://` | Public `https://` domain on 443 only, validated before start |
@@ -41,6 +41,7 @@ This package departs from upstream defaults where they are weaker. The reasons a
 | Admin UI gate password | `store.json` on the `startos` volume | StartOS needs it in clear to enforce the gate. No container mounts that volume. Rotatable by action |
 | Headplane session secret | `/data/headplane/cookie_secret` (`0600`) | Visible only to the Headplane container |
 | DNS-provider credentials (wildcard mode) | `/data/acme/provider.env` (`0600`) | Never shown back, logged or passed on a command line. Scope them as narrowly as your provider allows |
+| DNS-provider credentials (node certificates) | `/data/dnschallenge/` (`0600` files) | Read by Headscale as `file:`, so never in `config.yaml`, which Headplane reads. Never shown back. Scope them to the MagicDNS base domain's zone |
 
 All of the above is included in StartOS backups, which are encrypted.
 

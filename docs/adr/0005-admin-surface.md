@@ -16,7 +16,7 @@ Headscale's admin paths and how they behave in v0.29.7:
 ## Decision
 
 - **Socket:** `unix_socket` lives inside the service's subcontainer filesystem. Actions reach it through a shared mount.
-- **gRPC:** `grpc_listen_addr: 127.0.0.1:50443` and `grpc_allow_insecure: false`. In StartOS-certificate mode gRPC doesn't start at all. In wildcard mode it listens on loopback only.
+- **gRPC:** `grpc_listen_addr: 127.0.0.1:50443` and `grpc_allow_insecure: false`. In StartOS-certificate mode gRPC doesn't start at all. In wildcard mode it listens on loopback only. Headscale 0.30 removed gRPC and these keys ([ADR 0013](0013-headscale-from-pinned-commit.md)), so the package no longer writes them.
 - **Metrics:** `metrics_listen_addr: ""` (disabled).
 - **Exported interfaces:** the control-protocol port only. [ADR 0011](0011-headplane-admin-ui.md) adds the optional admin UI.
 - **Admin tasks:** StartOS actions, each running the `headscale` CLI against the socket in a temporary subcontainer.

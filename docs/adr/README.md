@@ -22,3 +22,4 @@ Statuses: *Accepted*, *Superseded by NNNN*, *Rejected*. Every record below is im
 | [0010](0010-ci-reusable-workflows-master.md) | CI uses Start9 reusable workflows `@master` | StartOS convention | Accepted |
 | [0011](0011-headplane-admin-ui.md) | Bundle Headplane as an optional, private admin UI | Own choice | Accepted |
 | [0012](0012-upstream-release-watch.md) | Weekly upstream release watch opens an issue | Own choice | Accepted |
+| [0013](0013-headscale-from-pinned-commit.md) | Build Headscale from a pinned main commit, for node certificates | Own choice (deviates from 0006) | Accepted |

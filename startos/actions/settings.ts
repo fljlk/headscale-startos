@@ -5,6 +5,7 @@ import { i18n } from '../i18n'
 import {
   baseDomainClashes,
   isDuration,
+  isPublicBaseDomain,
   validateBaseDomain,
 } from '../lib/validate'
 import { DEFAULT_POLICY } from '../lib/policy'
@@ -43,10 +44,9 @@ export const editPolicy = sdk.Action.withInput(
     await policyCandidate.write(effects, input.policy)
     try {
       await withHeadscaleCli(effects, (cli) =>
-        cli.run(
-          'policy',
+        cli.runWithoutConfig(
           'check',
-          '--file',
+          'policy',
           `${PATHS.data}/config/policy.candidate.hujson`,
         ),
       )
@@ -122,6 +122,14 @@ export const dnsSettings = sdk.Action.withInput(
       throw new Error(
         i18n(
           'The base domain must not equal the primary URL host or be a parent of it.',
+        ),
+      )
+    }
+    const certs = await storeJson.read((s) => s.nodeCerts.enabled).once()
+    if (certs && !isPublicBaseDomain(baseDomain)) {
+      throw new Error(
+        i18n(
+          'Node certificates need a public base domain. Turn Node Certificates off first to use a private one.',
         ),
       )
     }

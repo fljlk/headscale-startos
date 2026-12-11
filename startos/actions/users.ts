@@ -79,7 +79,7 @@ export const deleteUser = sdk.Action.withInput(
     await withHeadscaleCli(effects, async (cli) => {
       const id = await userIdByName(cli, input.name)
       if (!id) throw new Error(i18n('No user with that name.'))
-      await cli.run('users', 'destroy', '--identifier', id, '--force')
+      await cli.run('users', 'delete', id, '--force')
     })
     return null
   },
@@ -105,7 +105,7 @@ export const listUsers = sdk.Action.withoutInput(
       users.length ? null : i18n('No users yet. Run Create User.'),
       group(
         users.map((u) =>
-          single(`#${u.id} ${u.name}`, u.display_name || u.name, {
+          single(`#${u.id} ${u.name}`, u.displayName || u.name, {
             copyable: true,
           }),
         ),

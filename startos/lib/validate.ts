@@ -92,6 +92,19 @@ export function validateBaseDomain(value: string): boolean {
 }
 
 /**
+ * Node certificates need a lowercase base domain under a public suffix: the
+ * CA looks up its DNS-01 TXT records on the public internet.
+ */
+export function isPublicBaseDomain(value: string): boolean {
+  return (
+    isDomain(value) &&
+    !/\.(internal|local|lan|home\.arpa|onion|test|invalid|localhost)$/.test(
+      value,
+    )
+  )
+}
+
+/**
  * Durations accepted by Headscale for key and node expiry, e.g. 30m, 1h, 90d.
  * `allowZero` admits "0" (never expire), used for node key expiry.
  */

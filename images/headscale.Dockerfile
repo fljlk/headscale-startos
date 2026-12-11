@@ -1,4 +1,25 @@
-# Upstream Headscale, unmodified. Pinned by multi-arch index digest (ADR 0006);
-# buildx selects the per-arch image under it. Bump via UPDATING.md.
-# Docker Hub and ghcr.io/juanfont/headscale serve the same index for this tag.
-FROM headscale/headscale:0.29.8@sha256:f549a444481d7ab0ad8b506a7ee43cadb00001a20fbaec34b56f8ccb136735e0
+# Upstream Headscale, built unmodified from a pinned commit of its main branch
+# (ADR 0013): no release image has node certificates (dns.certificates) yet.
+# Same build as upstream's ko image: a static binary at /ko-app/headscale on
+# distroless base-debian13, user 0. Base images pinned by multi-arch index
+# digest (ADR 0006). Bump via UPDATING.md.
+ARG HEADSCALE_COMMIT=fbb8d7ff1553bed7be2bb285fad42ac910f6b83c
+
+# Cross-compiles on the build host: no emulation for the arm64 image.
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+ARG HEADSCALE_COMMIT
+ARG TARGETARCH
+ENV GOTOOLCHAIN=local CGO_ENABLED=0
+WORKDIR /src
+RUN git init -q . \
+ && git remote add origin https://github.com/juanfont/headscale.git \
+ && git fetch -q --depth 1 origin "$HEADSCALE_COMMIT" \
+ && git checkout -q FETCH_HEAD \
+ && test "$(git rev-parse HEAD)" = "$HEADSCALE_COMMIT"
+# The .git folder stays: Go stamps the commit into `headscale version`.
+RUN GOOS=linux GOARCH=$TARGETARCH go build -mod=readonly -trimpath -o /out/headscale ./cmd/headscale
+
+FROM gcr.io/distroless/base-debian13@sha256:923cd61432dc06a56a66d41059814c462411d341c2e5aec92f3f281667a6dd69
+COPY --from=build /out/headscale /ko-app/headscale
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/ko-app
+ENTRYPOINT ["/ko-app/headscale"]

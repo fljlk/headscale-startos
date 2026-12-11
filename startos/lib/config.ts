@@ -1,3 +1,5 @@
+import type { ChallengeProvider } from './dnsChallenge'
+
 // Pure generation of Headscale's and Headplane's config files (no SDK imports),
 // unit-tested in test/config.test.ts. Security-relevant keys are fixed here and
 // re-asserted on every start (ADR 0004, 0005); only the `Settings` fields are
@@ -13,6 +15,7 @@ export const PATHS = {
   acme: '/data/acme',
   legoPath: '/data/acme/lego',
   providerEnv: '/data/acme/provider.env',
+  dnsChallenge: '/data/dnschallenge',
   certFile: '/data/acme/lego/certificates/wildcard.crt',
   keyFile: '/data/acme/lego/certificates/wildcard.key',
   headplaneConfig: '/data/headplane/config.yaml',
@@ -25,6 +28,12 @@ export const UI_PORT = 3000
 
 export type CertMode = 'startos' | 'wildcard'
 
+export type NodeCerts = {
+  provider: ChallengeProvider
+  /** Names of the settings stored under PATHS.dnsChallenge, never values. */
+  settings: string[]
+}
+
 export type Settings = {
   serverUrl: string
   certMode: CertMode
@@ -32,6 +41,18 @@ export type Settings = {
   overrideLocalDns: boolean
   nameservers: string[]
   nodeExpiry: string
+  /** Node certificates (`tailscale cert`, HTTPS for `tailscale serve`); null when off. */
+  nodeCerts: NodeCerts | null
+}
+
+/** The `dns.challenge.provider` map: each setting read from its own file. */
+export function providerConfig(
+  c: NodeCerts,
+  dir: string = PATHS.dnsChallenge,
+): Record<string, string> {
+  const out: Record<string, string> = { name: c.provider }
+  for (const s of c.settings) out[s] = `file:${dir}/${s}`
+  return out
 }
 
 export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
@@ -43,9 +64,6 @@ export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
     listen_addr: `[::]:${CONTROL_PORT}`,
     // S3: /metrics is unauthenticated and /debug admits RFC1918 clients.
     metrics_listen_addr: '',
-    // S2: gRPC only starts when Headscale serves TLS (wildcard mode); loopback only.
-    grpc_listen_addr: '127.0.0.1:50443',
-    grpc_allow_insecure: false,
     noise: { private_key_path: PATHS.noiseKey },
     prefixes: {
       v4: '100.64.0.0/10',
@@ -57,23 +75,22 @@ export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
       server: { enabled: false },
       urls: ['https://controlplane.tailscale.com/derpmap/default'],
       paths: [],
-      auto_update_enabled: true,
-      update_frequency: '3h',
+      refresh_interval: '3h',
     },
     // S4: updates arrive as StartOS package updates.
-    disable_check_updates: true,
+    check_updates: false,
     node: { expiry: s.nodeExpiry },
     database: {
       type: 'sqlite',
       sqlite: { path: PATHS.db, write_ahead_log: true },
     },
-    // Headscale's built-in ACME stays off (no tls_letsencrypt_hostname): StartOS
-    // or lego obtains certificates. acme_url keeps upstream's default.
-    acme_url: 'https://acme-v02.api.letsencrypt.org/directory',
-    acme_email: '',
-    tls_letsencrypt_hostname: '',
-    tls_cert_path: wildcard ? PATHS.certFile : '',
-    tls_key_path: wildcard ? PATHS.keyFile : '',
+    // Headscale's built-in ACME stays off (no tls.acme.hostname): StartOS or
+    // lego obtains its certificate.
+    tls: {
+      cert_path: wildcard ? PATHS.certFile : '',
+      key_path: wildcard ? PATHS.keyFile : '',
+      acme: { hostname: '' },
+    },
     log: { level: 'info', format: 'text' },
     // S1: file mode; the package seeds a non-allow-all policy.
     policy: { mode: 'file', path: PATHS.policy },
@@ -88,6 +105,12 @@ export function buildHeadscaleConfig(s: Settings): Record<string, unknown> {
       },
       search_domains: [],
       extra_records: [],
+      // Nodes run ACME themselves; Headscale only writes their DNS-01 TXT
+      // records, in the zone of base_domain.
+      certificates: { enabled: s.nodeCerts !== null },
+      challenge: {
+        provider: s.nodeCerts ? providerConfig(s.nodeCerts) : {},
+      },
     },
     unix_socket: PATHS.socket,
     unix_socket_permission: '0770',

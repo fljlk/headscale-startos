@@ -16,6 +16,15 @@ const dns = z.looseObject({
   overrideLocalDns: z.boolean().catch(false),
   nameservers: z.array(z.string()).catch([]),
 })
+// Node certificates (ADR 0013). Only setting names live here; their values are
+// files under PATHS.dnsChallenge.
+const nodeCerts = z.looseObject({
+  enabled: z.boolean().catch(false),
+  provider: z.string().nullable().catch(null),
+  settings: z.array(z.string()).catch([]),
+  /** Bumped on every save, so Headscale rereads rotated credentials. */
+  rev: z.number().catch(0),
+})
 const ui = z.looseObject({
   enabled: z.boolean().catch(true),
   password: z.string().nullable().catch(null),
@@ -27,6 +36,7 @@ const shape = z.looseObject({
   acme: acme.catch(() => acme.parse({})),
   dns: dns.catch(() => dns.parse({})),
   nodeExpiry: z.string().catch('0'),
+  nodeCerts: nodeCerts.catch(() => nodeCerts.parse({})),
   ui: ui.catch(() => ui.parse({})),
 })
 

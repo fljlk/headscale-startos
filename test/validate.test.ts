@@ -5,6 +5,7 @@ import {
   canonicalServerUrl,
   isDomain,
   isDuration,
+  isPublicBaseDomain,
   validateBaseDomain,
   validateServerUrl,
   wildcardZoneOf,
@@ -100,4 +101,13 @@ test('baseDomainClashes guards the DNS settings action', () => {
   assert.ok(!baseDomainClashes('https://hs.example.com', 'tailnet.internal'))
   assert.ok(!baseDomainClashes('https://hs.notexample.com', 'example.com'))
   assert.ok(!baseDomainClashes('not a url', 'example.com'))
+})
+
+test('isPublicBaseDomain: node certificates need a public, lowercase domain', () => {
+  assert.ok(isPublicBaseDomain('ts.example.com'))
+  assert.ok(!isPublicBaseDomain('tailnet.internal'))
+  assert.ok(!isPublicBaseDomain('home.lan'))
+  assert.ok(!isPublicBaseDomain('box.local'))
+  assert.ok(!isPublicBaseDomain('Ts.Example.com'))
+  assert.ok(!isPublicBaseDomain('example'))
 })

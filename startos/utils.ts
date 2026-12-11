@@ -24,9 +24,11 @@ export const mainVolumeMount = () =>
     readonly: false,
   })
 
+const HEADSCALE_BIN = '/ko-app/headscale'
+
 /** `headscale -c <config> <args>`, as an exec command. */
 export const headscale = (...args: string[]): [string, ...string[]] => [
-  '/ko-app/headscale',
+  HEADSCALE_BIN,
   '-c',
   PATHS.config,
   ...args,
@@ -47,14 +49,15 @@ export const withHeadscaleCli = <R>(
     mainVolumeMount(),
     'headscale-cli',
     async (sub) => {
-      const run = async (...args: string[]) => {
-        const res = await sub.execFail(headscale(...args), {
-          timeout: 30_000,
-        })
+      const exec = async (command: [string, ...string[]]) => {
+        const res = await sub.execFail(command, { timeout: 30_000 })
         return String(res.stdout)
       }
+      const run = (...args: string[]) => exec(headscale(...args))
       return fn({
         run,
+        // `check policy` refuses --config: it reads only the file it is given.
+        runWithoutConfig: (...args: string[]) => exec([HEADSCALE_BIN, ...args]),
         json: async <J>(...args: string[]) =>
           JSON.parse(await run(...args, '-o', 'json')) as J,
       })
@@ -64,29 +67,34 @@ export const withHeadscaleCli = <R>(
 export type HeadscaleCli = {
   /** Run a headscale subcommand; rejects on a non-zero exit. */
   run: (...args: string[]) => Promise<string>
+  /** Run a headscale subcommand that takes no --config. */
+  runWithoutConfig: (...args: string[]) => Promise<string>
   /** Run a headscale subcommand with `-o json` and parse the output. */
   json: <J>(...args: string[]) => Promise<J>
 }
 
-// The parts of Headscale's CLI JSON output the actions read (proto/headscale/v1).
+// The parts of Headscale's CLI JSON output the actions read: the objects of
+// API v0 (/api/headscale/v0), camelCase keys, every id a string.
 export type HsUser = {
-  id: string | number
+  id: string
   name: string
-  display_name?: string
+  displayName?: string
 }
 export type HsNode = {
-  id: string | number
+  id: string
   name: string
-  given_name?: string
-  user?: HsUser
-  ip_addresses?: string[]
-  online?: boolean
-  available_routes?: string[]
-  approved_routes?: string[]
-  tags?: string[]
+  /** A user or tags, never both. */
+  owner?: { user?: { loginName: string } | null; tags?: string[] | null } | null
+  addresses?: string[]
+  connectedToControl?: boolean
+  advertisedRoutes?: string[]
+  enabledRoutes?: string[]
 }
 
-/** A user's numeric id by name; the CLI's preauthkey and destroy flags need ids. */
+/**
+ * A user's id by name. The CLI also takes names, but an id cannot be mistaken
+ * for another user whose name is a number.
+ */
 export async function userIdByName(
   cli: HeadscaleCli,
   name: string,
