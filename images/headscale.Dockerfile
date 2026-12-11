@@ -18,7 +18,11 @@ RUN git init -q . \
  && git fetch -q --depth 1 origin "$HEADSCALE_COMMIT" \
  && git checkout -q FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "$HEADSCALE_COMMIT" \
- && git apply /tmp/headscale-desec.patch
+ && git apply /tmp/headscale-desec.patch \
+# Commit the patch: a dirty tree versions the binary "+dirty", which Headscale's
+# database check no longer reads as a dev build, so it refuses the 0.29 database.
+ && export GIT_AUTHOR_DATE="$(git log -1 --format=%cI)" GIT_COMMITTER_DATE="$(git log -1 --format=%cI)" \
+ && git -c user.name=build -c user.email=build@localhost commit -q -am 'Add the deSEC DNS provider'
 # The .git folder stays: Go stamps the commit into `headscale version`.
 RUN GOOS=linux GOARCH=$TARGETARCH go build -mod=readonly -trimpath -o /out/headscale ./cmd/headscale
 

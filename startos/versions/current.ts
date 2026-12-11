@@ -5,7 +5,7 @@ import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 // not migrate itself). Headscale's 0.30 migration cannot be reversed, hence
 // `down: IMPOSSIBLE` and the backup advice below.
 export const current = VersionInfo.of({
-  version: '0.30.0-alpha.0:1',
+  version: '0.30.0-alpha.0:2',
   releaseNotes: {
     en_US:
       'Pre-release: Headscale built from a pinned commit of its main branch, ahead of the 0.30 release, for node certificates. The new Node Certificates action lets devices get TLS certificates for their MagicDNS names (tailscale cert, HTTPS with tailscale serve) through your DNS provider, now including deSEC, with an optional DNS zone when the zone of your provider is a parent of the base domain. Take a StartOS backup first: the 0.30 database migration cannot be undone. See https://github.com/juanfont/headscale/blob/main/CHANGELOG.md.',
